@@ -595,6 +595,7 @@ test/
 ├── ConsentProxy.test.ts
 ├── DataAccessControl.test.ts
 ├── DataDeletion.test.ts
+├── Interfaces.test.ts            # Interfaces match their contracts
 └── PurposeRegistry.test.ts
 ```
 

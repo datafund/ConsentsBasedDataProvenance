@@ -11,11 +11,11 @@ interface IConsentReceipt {
     }
 
     event ConsentGiven(address indexed user, string purpose, uint256 timestamp, uint256 expiryTime);
-    event ConsentRevoked(address indexed user, uint256 consentIndex);
+    event ConsentRevoked(address indexed user, string purpose, uint256 timestamp);
 
     function giveConsent(string memory _purpose) external;
     function giveConsent(string memory _purpose, uint256 _expiryTime) external;
-    function revokeConsent(uint256 _consentIndex) external;
+    function revokeConsent(uint256 _index) external;
     function getConsentStatus(address _user, string memory _purpose) external view returns (bool);
     function getUserConsents(address _user) external view returns (Consent[] memory);
     function getUserConsentsCount(address _user) external view returns (uint256);
