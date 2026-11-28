@@ -54,12 +54,16 @@ contract DataProvenance {
     mapping(bytes32 => bool) public restrictedByOperator;
     // Two-step ownership transfer: data hash => proposed new owner
     mapping(bytes32 => address) public pendingDataOwner;
+    // Two-step admin hand-over: address proposed by contractAdmin
+    address public pendingAdmin;
 
     event DataRegistered(bytes32 indexed dataHash, address indexed owner, string dataType);
     event StorageRefLinked(bytes32 indexed dataHash, bytes32 indexed storageRef);
     event DelegateAuthorized(address indexed owner, address indexed delegate, bool authorized);
     event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender);
     event RoleRevoked(bytes32 indexed role, address indexed account, address indexed sender);
+    event AdminTransferProposed(address indexed currentAdmin, address indexed proposedAdmin);
+    event AdminTransferred(address indexed previousAdmin, address indexed newAdmin);
     event DataTransformed(bytes32 indexed originalDataHash, bytes32 indexed newDataHash, string transformation);
     event DataAccessed(bytes32 indexed dataHash, address indexed accessor);
     event DataMerged(bytes32 indexed newDataHash, bytes32[] sourceDataHashes, string transformation);
@@ -105,13 +109,36 @@ contract DataProvenance {
     /// @param role Role identifier
     /// @param account Account to revoke role from
     function revokeRole(bytes32 role, address account) public onlyAdmin {
+        _checkAdminRemoval(role, account);
         _revokeRole(role, account);
     }
 
     /// @notice Renounce role (caller renounces their own role)
     /// @param role Role identifier
     function renounceRole(bytes32 role) public {
+        _checkAdminRemoval(role, msg.sender);
         _revokeRole(role, msg.sender);
+    }
+
+    /// @notice Propose a new contractAdmin (step 1 of 2); the zero address cancels a proposal
+    /// @param newAdmin Address that must call acceptAdmin
+    function proposeAdmin(address newAdmin) public {
+        require(msg.sender == contractAdmin, "Not the contract admin");
+        require(newAdmin != contractAdmin, "Already the contract admin");
+        pendingAdmin = newAdmin;
+        emit AdminTransferProposed(msg.sender, newAdmin);
+    }
+
+    /// @notice Accept the admin hand-over (step 2 of 2): the caller becomes contractAdmin and
+    ///         holds the admin role; the previous contractAdmin loses the admin role
+    function acceptAdmin() public {
+        require(msg.sender == pendingAdmin && msg.sender != address(0), "Not the proposed admin");
+        address previousAdmin = contractAdmin;
+        pendingAdmin = address(0);
+        _grantRole(ADMIN_ROLE, msg.sender);
+        contractAdmin = msg.sender;
+        _revokeRole(ADMIN_ROLE, previousAdmin);
+        emit AdminTransferred(previousAdmin, msg.sender);
     }
 
     /// @notice Get role member count
@@ -128,6 +155,14 @@ contract DataProvenance {
     function getRoleMember(bytes32 role, uint256 index) public view returns (address) {
         require(index < _roleMembers[role].length, "Index out of bounds");
         return _roleMembers[role][index];
+    }
+
+    /// @dev The last admin cannot be removed, and contractAdmin keeps the admin role until it hands over
+    function _checkAdminRemoval(bytes32 role, address account) private view {
+        if (role == ADMIN_ROLE && _roles[role][account]) {
+            require(_roleMembers[role].length > 1, "Cannot remove last admin");
+            require(account != contractAdmin, "Hand over contractAdmin first");
+        }
     }
 
     function _grantRole(bytes32 role, address account) internal {
