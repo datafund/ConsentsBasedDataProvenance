@@ -23,6 +23,12 @@
  */
 
 import { ethers } from "hardhat";
+import {
+  ConsentReceipt,
+  DataProvenance,
+  DataAccessControl,
+  ConsentAuditLog
+} from "../../typechain-types";
 
 // Workflow step status
 interface WorkflowStep {
@@ -37,13 +43,13 @@ interface WorkflowStep {
 class DataProcessingWorkflow {
   private steps: WorkflowStep[] = [];
   private contracts: {
-    consent: any;
-    provenance: any;
-    accessControl: any;
-    auditLog: any;
+    consent: ConsentReceipt;
+    provenance: DataProvenance;
+    accessControl: DataAccessControl;
+    auditLog: ConsentAuditLog;
   };
 
-  constructor(contracts: any) {
+  constructor(contracts: DataProcessingWorkflow["contracts"]) {
     this.contracts = contracts;
   }
 
@@ -100,7 +106,10 @@ class DataProcessingWorkflow {
     }
 
     // Step 5: Transform data
-    const transformStep = await this.transformData(processor, dataHash, "processed");
+    // DataProvenance.recordTransformation only accepts the owner of the source
+    // record; the Transform grant in DataAccessControl does not authorize the
+    // processor there. So the owner records the transformation.
+    const transformStep = await this.transformData(user, dataHash, "processed");
     this.steps.push(transformStep);
 
     // Step 6: Verify workflow completion
@@ -149,14 +158,14 @@ class DataProcessingWorkflow {
     console.log("\n    Step 2: Register Data");
 
     try {
-      const tx = await this.contracts.provenance.connect(owner).registerData(dataHash, description);
+      const tx = await this.contracts.provenance.connect(owner)["registerData(bytes32,string)"](dataHash, description);
       const receipt = await tx.wait();
 
       console.log(`      ✓ Data registered: ${dataHash.slice(0, 20)}...`);
       return {
         name: "Register Data",
         status: "success",
-        transactionHash: receipt.hash,
+        transactionHash: receipt!.hash,
         data: { dataHash }
       };
     } catch (error: any) {
@@ -173,7 +182,7 @@ class DataProcessingWorkflow {
     console.log("\n    Step 3: Grant Access");
 
     try {
-      const block = await this.contracts.accessControl.runner.provider.getBlock("latest");
+      const block = await ethers.provider.getBlock("latest");
       const expiry = block!.timestamp + (30 * 24 * 60 * 60); // 30 days
 
       const tx = await this.contracts.accessControl.connect(owner).grantAccess(
@@ -189,7 +198,7 @@ class DataProcessingWorkflow {
       return {
         name: "Grant Access",
         status: "success",
-        transactionHash: receipt.hash,
+        transactionHash: receipt!.hash,
         data: { processor: processorAddress }
       };
     } catch (error: any) {
@@ -220,7 +229,7 @@ class DataProcessingWorkflow {
       return {
         name: "Log Audit",
         status: "success",
-        transactionHash: receipt.hash
+        transactionHash: receipt!.hash
       };
     } catch (error: any) {
       console.log(`      ✗ Warning: ${error.message}`);
@@ -232,17 +241,16 @@ class DataProcessingWorkflow {
     }
   }
 
-  private async transformData(processor: any, originalHash: string, transformation: string): Promise<WorkflowStep> {
+  private async transformData(owner: any, originalHash: string, transformation: string): Promise<WorkflowStep> {
     console.log("\n    Step 5: Transform Data");
 
     try {
       const newHash = ethers.keccak256(ethers.toUtf8Bytes(`${originalHash}_${transformation}`));
 
-      const tx = await this.contracts.provenance.connect(processor).transformData(
+      const tx = await this.contracts.provenance.connect(owner).recordTransformation(
         originalHash,
         newHash,
-        transformation,
-        "Workflow transformation"
+        `${transformation}: Workflow transformation`
       );
       const receipt = await tx.wait();
 
@@ -250,7 +258,7 @@ class DataProcessingWorkflow {
       return {
         name: "Transform Data",
         status: "success",
-        transactionHash: receipt.hash,
+        transactionHash: receipt!.hash,
         data: { newHash }
       };
     } catch (error: any) {
@@ -301,7 +309,7 @@ class DataProcessingWorkflow {
 
   private async restrictData(owner: any, dataHash: string): Promise<void> {
     try {
-      await this.contracts.provenance.connect(owner).updateDataStatus(dataHash, 1); // Restricted
+      await this.contracts.provenance.connect(owner).setDataStatus(dataHash, 1); // Restricted
       console.log("      (Data marked as restricted for safety)");
     } catch {
       console.log("      (Failed to restrict data)");

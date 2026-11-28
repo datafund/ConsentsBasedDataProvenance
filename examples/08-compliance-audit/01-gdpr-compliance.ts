@@ -81,7 +81,7 @@ async function main() {
     ConsentRevoked: 1,
     DataRegistered: 3,
     DataAccessed: 4,
-    DataDeleted: 5
+    DataDeleted: 7 // value of ConsentAuditLog.AuditAction.DataDeleted
   };
 
   // === SCENARIO ===
@@ -187,7 +187,7 @@ async function main() {
   };
 
   const dataHash = ethers.keccak256(ethers.toUtf8Bytes(JSON.stringify(personalData)));
-  await dataProvenance.connect(controller).registerData(dataHash, "personal_data");
+  await dataProvenance.connect(controller)["registerData(bytes32,string)"](dataHash, "personal_data");
 
   console.log(`    ✓ Personal data registered`);
   console.log(`      Hash: ${dataHash.slice(0, 20)}...`);

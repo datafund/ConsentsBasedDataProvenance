@@ -56,19 +56,30 @@ async function main() {
   await auditLog.setAuthorizedRecorder(maliciousActor.address, true);
   await auditLog.setAuthorizedRecorder(securityTeam.address, true);
 
-  // Audit actions
+  // Audit actions (values of ConsentAuditLog.AuditAction)
   const AuditAction = {
     ConsentGiven: 0,
     ConsentRevoked: 1,
     DataRegistered: 3,
     DataAccessed: 4,
-    DataDeleted: 5,
-    DataTransformed: 6,
-    DataExported: 7
+    DataTransformed: 5,
+    DataDeleted: 7
   };
 
   const ActionNames = ["ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataDeleted", "DataTransformed", "DataExported"];
+    "DataRegistered", "DataAccessed", "DataTransformed", "DataRestricted", "DataDeleted",
+    "OwnershipTransferred", "AccessGranted", "AccessRevoked"];
+
+  // ConsentAuditLog has no export action. An export is recorded as a
+  // DataAccessed entry whose metadata says "export": true.
+  const isExport = (e: { action: bigint; metadata: string }) => {
+    if (Number(e.action) !== AuditAction.DataAccessed) return false;
+    try {
+      return JSON.parse(e.metadata).export === true;
+    } catch {
+      return false;
+    }
+  };
 
   // Subject IDs
   const victims = [victim1, victim2, victim3];
@@ -117,10 +128,11 @@ async function main() {
 
   // Suspicious actor - data export attempt
   await auditLog.connect(maliciousActor).recordAudit(
-    AuditAction.DataExported,
+    AuditAction.DataAccessed,
     victimIds[0],
     sensitiveData[0],
     JSON.stringify({
+      export: true,
       destination: "external",
       format: "csv",
       recordCount: 1500
@@ -145,18 +157,19 @@ async function main() {
   // Step 1: Identify suspicious actor activity
   console.log("\n>>> Step 1: Analyze suspicious actor activity");
 
-  const suspiciousActorAudits = await auditLog.getAuditsByActor(maliciousActor.address);
+  // The query is paginated (offset, limit) and returns the entries themselves.
+  const suspiciousActorAudits = await auditLog.getAuditsByActor(
+    maliciousActor.address,
+    0,
+    await auditLog.getActorAuditCount(maliciousActor.address)
+  );
   console.log(`\n    Suspicious actor total actions: ${suspiciousActorAudits.length}`);
 
-  const suspiciousEntries = [];
-  for (const idx of suspiciousActorAudits) {
-    const entry = await auditLog.getAuditEntry(idx);
-    suspiciousEntries.push(entry);
-  }
+  const suspiciousEntries = [...suspiciousActorAudits];
 
   // Analyze patterns
-  const accessCount = suspiciousEntries.filter(e => e.action === AuditAction.DataAccessed).length;
-  const exportCount = suspiciousEntries.filter(e => e.action === AuditAction.DataExported).length;
+  const accessCount = suspiciousEntries.filter(e => Number(e.action) === AuditAction.DataAccessed && !isExport(e)).length;
+  const exportCount = suspiciousEntries.filter(isExport).length;
   const uniqueSubjects = new Set(suspiciousEntries.map(e => e.subjectId)).size;
 
   console.log(`    Access events: ${accessCount}`);
@@ -171,8 +184,8 @@ async function main() {
 
   for (const entry of suspiciousEntries) {
     affectedSubjects.add(entry.subjectId);
-    if (entry.relatedData !== ethers.ZeroHash) {
-      affectedData.add(entry.relatedData);
+    if (entry.relatedId !== ethers.ZeroHash) {
+      affectedData.add(entry.relatedId);
     }
   }
 
@@ -181,7 +194,7 @@ async function main() {
   let victimNum = 1;
   for (const subjectId of affectedSubjects) {
     const accessEvents = suspiciousEntries.filter(e => e.subjectId === subjectId);
-    const wasExported = accessEvents.some(e => e.action === AuditAction.DataExported);
+    const wasExported = accessEvents.some(isExport);
 
     console.log(`\n    Victim ${victimNum}:`);
     console.log(`      Subject ID: ${subjectId.slice(0, 25)}...`);
@@ -208,9 +221,9 @@ async function main() {
 
     console.log(`\n    Event ${i + 1}:`);
     console.log(`      Block: ${entry.timestamp}`);
-    console.log(`      Action: ${ActionNames[entry.action]}`);
+    console.log(`      Action: ${ActionNames[Number(entry.action)]}`);
     console.log(`      Subject: ${entry.subjectId.slice(0, 20)}...`);
-    console.log(`      Data: ${entry.relatedData.slice(0, 20)}...`);
+    console.log(`      Data: ${entry.relatedId.slice(0, 20)}...`);
 
     if (Object.keys(metadata).length > 0) {
       console.log("      Details:");
@@ -223,7 +236,11 @@ async function main() {
   // Step 4: Compare with legitimate access
   console.log("\n>>> Step 4: Compare with legitimate employee access");
 
-  const employeeAudits = await auditLog.getAuditsByActor(employee.address);
+  const employeeAudits = await auditLog.getAuditsByActor(
+    employee.address,
+    0,
+    await auditLog.getActorAuditCount(employee.address)
+  );
 
   console.log("\n    ACCESS COMPARISON:");
   console.log("    ─────────────────────────────────────────────────────");
@@ -363,9 +380,9 @@ async function main() {
       lastIncident: breachScope.timespan.lastAccess,
       events: suspiciousEntries.map(e => ({
         block: Number(e.timestamp),
-        action: ActionNames[e.action],
+        action: ActionNames[Number(e.action)],
         subject: e.subjectId.slice(0, 20) + "...",
-        data: e.relatedData.slice(0, 20) + "..."
+        data: e.relatedId.slice(0, 20) + "..."
       }))
     },
     verification: {

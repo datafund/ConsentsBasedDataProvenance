@@ -86,7 +86,7 @@ async function main() {
   console.log("    ✓ Data collection consent given");
 
   // Register device data
-  await integratedSystem.connect(deviceOwner).registerDataWithConsent(
+  await integratedSystem.connect(deviceOwner)["registerDataWithConsent(bytes32,string,string)"](
     deviceRegistrationHash,
     "device_registration",
     DATA_COLLECTION
@@ -131,7 +131,7 @@ async function main() {
     ));
     telemetryHashes.push(hash);
 
-    await integratedSystem.connect(deviceOwner).registerDataWithConsent(
+    await integratedSystem.connect(deviceOwner)["registerDataWithConsent(bytes32,string,string)"](
       hash,
       "telemetry_data",
       DATA_COLLECTION

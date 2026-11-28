@@ -180,7 +180,7 @@ async function main() {
   console.log("\n    Banker Actions:");
   for (const entry of bankerAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     const metadata = JSON.parse(entry.metadata);
     console.log(`      • ${timestamp} - ${action}`);
     console.log(`        Details: ${JSON.stringify(metadata)}`);
@@ -196,7 +196,7 @@ async function main() {
   console.log("\n    Analyst Actions:");
   for (const entry of analystAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     console.log(`      • ${timestamp} - ${action}`);
   }
 
@@ -211,7 +211,7 @@ async function main() {
   for (let i = 0; i < c1Audits.length; i++) {
     const entry = c1Audits[i];
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     console.log(`      [${i + 1}] ${timestamp}`);
     console.log(`          Action: ${action}`);
     console.log(`          Actor: ${entry.actor.slice(0, 10)}...`);

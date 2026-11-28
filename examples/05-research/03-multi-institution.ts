@@ -116,7 +116,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(participant).registerDataWithConsent(
+  await integratedSystem.connect(participant)["registerDataWithConsent(bytes32,string,string)"](
     participantDataHash,
     "multi_site_participant_record",
     MULTI_SITE_STUDY

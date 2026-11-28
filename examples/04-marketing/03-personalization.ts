@@ -123,7 +123,7 @@ async function main() {
       })
     ));
 
-    await integratedSystem.connect(user).registerDataWithConsent(
+    await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
       interestsHash,
       "user_interests",
       INTEREST_TRACKING

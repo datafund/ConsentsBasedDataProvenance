@@ -203,7 +203,7 @@ async function main() {
   for (let i = 0; i < patientAudits.length; i++) {
     const entry = patientAudits[i];
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     const metadata = JSON.parse(entry.metadata);
 
     console.log(`    [${i + 1}] ${timestamp}`);
@@ -226,7 +226,7 @@ async function main() {
 
   for (const entry of doctorAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     console.log(`    • ${timestamp} - ${action}`);
   }
 
@@ -240,7 +240,7 @@ async function main() {
 
   for (const entry of nurseAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     const metadata = JSON.parse(entry.metadata);
     console.log(`    • ${timestamp} - ${action}`);
     console.log(`      Reason: ${metadata.reason || "N/A"}`);
@@ -264,7 +264,7 @@ async function main() {
   // Count by action type
   const actionCounts: { [key: string]: number } = {};
   for (const entry of patientAudits) {
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     actionCounts[action] = (actionCounts[action] || 0) + 1;
   }
 

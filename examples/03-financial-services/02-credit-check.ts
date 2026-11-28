@@ -87,7 +87,7 @@ async function main() {
   ));
 
   // Register application data
-  await integratedSystem.connect(customer).registerDataWithConsent(
+  await integratedSystem.connect(customer)["registerDataWithConsent(bytes32,string,string)"](
     applicationHash,
     "loan_application",
     LOAN_APPLICATION
@@ -127,7 +127,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(customer).registerDataWithConsent(
+  await integratedSystem.connect(customer)["registerDataWithConsent(bytes32,string,string)"](
     creditDataHash,
     "credit_profile",
     CREDIT_CHECK

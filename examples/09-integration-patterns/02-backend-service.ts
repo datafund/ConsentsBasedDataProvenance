@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { ConsentReceipt } from "../../typechain-types";
 
 // === CONSENT SERVICE CLASS ===
 // This demonstrates a production-ready service abstraction
@@ -48,12 +49,12 @@ interface ServiceStats {
 }
 
 class ConsentService {
-  private contract: any;
+  private contract: ConsentReceipt;
   private cache: Map<string, { status: ConsentStatus; expires: number }>;
   private cacheTTL: number;
   private stats: ServiceStats;
 
-  constructor(contract: any, cacheTTLMs: number = 60000) {
+  constructor(contract: ConsentReceipt, cacheTTLMs: number = 60000) {
     this.contract = contract;
     this.cache = new Map();
     this.cacheTTL = cacheTTLMs;
@@ -112,7 +113,7 @@ class ConsentService {
 
       let tx;
       if (expirySeconds) {
-        const block = await this.contract.runner.provider.getBlock("latest");
+        const block = await ethers.provider.getBlock("latest");
         const expiry = block!.timestamp + expirySeconds;
         tx = await this.contract.connect(signer)["giveConsent(string,uint256)"](purpose, expiry);
       } else {
@@ -130,7 +131,7 @@ class ConsentService {
       return {
         success: true,
         receiptId: `${signer.address}-${Number(count) - 1}`,
-        transactionHash: receipt.hash
+        transactionHash: receipt!.hash
       };
     } catch (error: any) {
       this.stats.errors++;
@@ -154,7 +155,7 @@ class ConsentService {
 
       return {
         success: true,
-        transactionHash: receipt.hash
+        transactionHash: receipt!.hash
       };
     } catch (error: any) {
       this.stats.errors++;
@@ -171,13 +172,15 @@ class ConsentService {
     const consents = [];
 
     for (let i = 0; i < Number(count); i++) {
-      const consent = await this.contract.getUserConsentByIndex(userAddress, i);
+      // userConsents is the public getter for one consent by index. The
+      // Consent struct has no revoked flag: revokeConsent sets isValid to false.
+      const consent = await this.contract.userConsents(userAddress, i);
       consents.push({
         index: i,
         purpose: consent.purpose,
         timestamp: new Date(Number(consent.timestamp) * 1000),
         expiryTime: consent.expiryTime > 0 ? new Date(Number(consent.expiryTime) * 1000) : null,
-        isRevoked: consent.isRevoked
+        isRevoked: !consent.isValid
       });
     }
 

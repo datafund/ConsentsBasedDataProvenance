@@ -82,7 +82,7 @@ async function main() {
     ConsentRevoked: 1,
     DataRegistered: 3,
     DataAccessed: 4,
-    DataDeleted: 5
+    DataDeleted: 7 // value of ConsentAuditLog.AuditAction.DataDeleted
   };
 
   // === GENERATE SAMPLE DATA ===
@@ -125,8 +125,9 @@ async function main() {
     if (i < 3) {
       const marketingTx = await consentContract.connect(user).giveConsent(
         dpo.address,
-        [Purpose.DirectMarketing],
-        [Purpose.Analytics],
+        // One purpose list per receipt; the third argument is PI category hashes.
+        [Purpose.DirectMarketing, Purpose.Analytics],
+        [],
         ConsentType.WithdrawableAnytime,
         currentTime + sixMonths,
         true,
@@ -147,7 +148,7 @@ async function main() {
     // Register data for each user
     const dataHash = ethers.keccak256(ethers.toUtf8Bytes(`user_${i}_profile`));
     dataHashes.push(dataHash);
-    await dataProvenance.connect(dpo).registerData(dataHash, `user_profile_${i}`);
+    await dataProvenance.connect(dpo)["registerData(bytes32,string)"](dataHash, `user_profile_${i}`);
 
     await auditLog.connect(dpo).recordAudit(
       AuditAction.DataRegistered,
@@ -252,11 +253,12 @@ async function main() {
   const auditCounts: Record<number, number> = {};
   for (let i = 0; i < Number(totalAudits); i++) {
     const entry = await auditLog.getAuditEntry(i);
-    auditCounts[entry.action] = (auditCounts[entry.action] || 0) + 1;
+    auditCounts[Number(entry.action)] = (auditCounts[Number(entry.action)] || 0) + 1;
   }
 
   const ActionNames = ["ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataDeleted"];
+    "DataRegistered", "DataAccessed", "DataTransformed", "DataRestricted", "DataDeleted",
+    "OwnershipTransferred", "AccessGranted", "AccessRevoked"];
 
   console.log(`    Total audit entries: ${totalAudits}`);
   for (const [action, count] of Object.entries(auditCounts)) {

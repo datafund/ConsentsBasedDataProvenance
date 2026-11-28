@@ -130,7 +130,7 @@ async function main() {
       })
     ));
 
-    await integratedSystem.connect(citizen).registerDataWithConsent(
+    await integratedSystem.connect(citizen)["registerDataWithConsent(bytes32,string,string)"](
       trafficDataHash,
       "traffic_data",
       CITY_SERVICES.TRAFFIC_MONITORING.key

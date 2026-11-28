@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { ConsentReceipt } from "../../typechain-types";
 
 // === ERROR TYPES ===
 
@@ -182,11 +183,11 @@ interface OperationResult<T> {
 }
 
 class GracefulConsentChecker {
-  private contract: any;
+  private contract: ConsentReceipt;
   private cache: Map<string, { value: boolean; timestamp: number }>;
   private cacheTTL: number;
 
-  constructor(contract: any, cacheTTLMs: number = 60000) {
+  constructor(contract: ConsentReceipt, cacheTTLMs: number = 60000) {
     this.contract = contract;
     this.cache = new Map();
     this.cacheTTL = cacheTTLMs;

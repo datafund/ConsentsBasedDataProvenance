@@ -241,11 +241,14 @@ async function main() {
     Purpose.Analytics
   ];
 
-  // Create comprehensive receipt
+  // Create comprehensive receipt.
+  // The contract keeps one list of purposes per receipt and has no
+  // primary/optional split, so both groups go into that list. The third
+  // argument is the list of PI category hashes (bytes32), not purposes.
   const tx = await kantaraConsent.connect(principal).giveConsent(
     controller.address,
-    primaryPurposes,
-    optionalPurposes,
+    [...primaryPurposes, ...optionalPurposes],
+    [],
     ConsentType.InformedExplicit,
     expiry,
     true, // Third-party disclosure
@@ -266,22 +269,25 @@ async function main() {
   console.log("\n>>> Step 4: Verify Kantara receipt fields");
 
   const consentReceipt = await kantaraConsent.getConsentReceipt(receiptId);
+  // The receipt has no revoked flag: revokeConsent deletes the receipt, and
+  // isConsentValid reports whether it still exists and has not expired.
+  const receiptIsValid = await kantaraConsent.isConsentValid(receiptId);
 
   console.log("\n    KANTARA CONSENT RECEIPT");
   console.log("    ═══════════════════════════════════════════════════════");
   console.log(`    Receipt ID: ${receiptId}`);
   console.log("    ───────────────────────────────────────────────────────");
   console.log("    PRINCIPAL (PII Principal)");
-  console.log(`      Address: ${consentReceipt.principal}`);
+  console.log(`      Address: ${consentReceipt.dataSubject}`);
   console.log("    ───────────────────────────────────────────────────────");
   console.log("    PI CONTROLLER");
   console.log(`      Address: ${consentReceipt.dataController}`);
   console.log("    ───────────────────────────────────────────────────────");
   console.log("    CONSENT DETAILS");
-  console.log(`      Type: ${ConsentTypeNames[consentReceipt.consentType]} (${consentReceipt.consentType})`);
+  console.log(`      Type: ${ConsentTypeNames[Number(consentReceipt.consentType)]} (${consentReceipt.consentType})`);
   console.log(`      Timestamp: ${new Date(Number(consentReceipt.timestamp) * 1000).toISOString()}`);
   console.log(`      Expiry: ${new Date(Number(consentReceipt.expiryTime) * 1000).toISOString()}`);
-  console.log(`      Status: ${consentReceipt.isRevoked ? "REVOKED" : "ACTIVE"}`);
+  console.log(`      Status: ${receiptIsValid ? "ACTIVE" : "REVOKED OR EXPIRED"}`);
   console.log("    ───────────────────────────────────────────────────────");
   console.log("    PURPOSES");
   console.log(`      Primary: [${primaryPurposes.join(", ")}]`);
@@ -339,8 +345,8 @@ async function main() {
   // Research consent
   const researchTx = await kantaraConsent.connect(principal).giveConsent(
     controller.address,
-    [Purpose.ScientificResearch, Purpose.StatisticalResearch],
-    [Purpose.HistoricalResearch],
+    [Purpose.ScientificResearch, Purpose.StatisticalResearch, Purpose.HistoricalResearch],
+    [],
     ConsentType.BroadResearchConsent,
     expiry,
     false,
@@ -368,20 +374,20 @@ async function main() {
     receiptId: receiptId,
     timestamp: new Date(Number(consentReceipt.timestamp) * 1000).toISOString(),
     principal: {
-      piiPrincipalId: consentReceipt.principal
+      piiPrincipalId: consentReceipt.dataSubject
     },
     piController: {
       piiControllerId: consentReceipt.dataController,
       piiControllerUrl: consentReceipt.policyUrl
     },
-    consentType: ConsentTypeNames[consentReceipt.consentType],
+    consentType: ConsentTypeNames[Number(consentReceipt.consentType)],
     purposes: {
       primary: primaryPurposes,
       optional: optionalPurposes
     },
     thirdPartyDisclosure: consentReceipt.thirdPartyDisclosure,
     expiration: new Date(Number(consentReceipt.expiryTime) * 1000).toISOString(),
-    status: consentReceipt.isRevoked ? "revoked" : "active"
+    status: receiptIsValid ? "active" : "revoked or expired"
   };
 
   console.log("\n    KANTARA INTEROP FORMAT (JSON):");
@@ -395,7 +401,13 @@ async function main() {
   console.log("-".repeat(60));
 
   const userReceiptCount = await kantaraConsent.getUserReceiptsCount(principal.address);
-  const controllerReceiptCount = await kantaraConsent.getControllerReceiptsCount(controller.address);
+  // The contract keeps no per-controller receipt index, so count this
+  // principal's receipts that name the controller.
+  let controllerReceiptCount = 0;
+  for (const id of await kantaraConsent.getUserReceipts(principal.address)) {
+    const r = await kantaraConsent.getConsentReceipt(id);
+    if (r.dataController === controller.address) controllerReceiptCount++;
+  }
 
   console.log("\n    ┌─────────────────────────────────────────────────────────┐");
   console.log("    │           KANTARA COMPLIANCE REPORT                     │");
