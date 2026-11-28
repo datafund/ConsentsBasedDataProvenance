@@ -6,10 +6,10 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 
 # Copy package files
-COPY package.json ./
+COPY package.json package-lock.json ./
 
-# Install dependencies
-RUN npm install
+# Install the locked dependency tree
+RUN npm ci
 
 # Copy project files
 COPY . .
