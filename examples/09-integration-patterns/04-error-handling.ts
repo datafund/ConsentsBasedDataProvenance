@@ -182,7 +182,7 @@ interface OperationResult<T> {
   error?: ParsedError;
 }
 
-class GracefulConsentChecker {
+export class GracefulConsentChecker {
   private contract: ConsentReceipt;
   private cache: Map<string, { value: boolean; timestamp: number }>;
   private cacheTTL: number;
@@ -211,10 +211,10 @@ class GracefulConsentChecker {
     } catch (error) {
       const parsedError = parseContractError(error);
 
-      // Fall back to cache
+      // Fall back to a cached denial only. A cached grant may have been
+      // revoked since, so it never answers a failed read.
       const cached = this.cache.get(cacheKey);
-      if (cached && (Date.now() - cached.timestamp) < this.cacheTTL * 5) {
-        // Use stale cache (5x TTL) as fallback
+      if (cached && !cached.value && (Date.now() - cached.timestamp) < this.cacheTTL * 5) {
         return {
           success: true,
           data: cached.value,
@@ -231,6 +231,41 @@ class GracefulConsentChecker {
         error: parsedError
       };
     }
+  }
+}
+
+// === COMPLETE ERROR HANDLING FLOW ===
+
+export async function safeConsentOperation(
+  operation: () => Promise<any>,
+  operationName: string
+): Promise<{
+  success: boolean;
+  message: string;
+  transactionHash?: string;
+}> {
+  console.log(`\n    Executing: ${operationName}`);
+
+  const result = await withRetry(
+    async () => {
+      const tx = await operation();
+      const receipt = await tx.wait();
+      return receipt.hash;
+    },
+    { maxAttempts: 2, initialDelayMs: 500, maxDelayMs: 2000, backoffMultiplier: 2 }
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      message: `${operationName} completed successfully`,
+      transactionHash: result.result
+    };
+  } else {
+    return {
+      success: false,
+      message: result.lastError?.userMessage || "Operation failed"
+    };
   }
 }
 
@@ -366,39 +401,6 @@ async function main() {
   // === SCENARIO 5: Complete Error Handling Flow ===
   console.log("\n>>> Scenario 5: Complete Error Handling Flow");
 
-  async function safeConsentOperation(
-    operation: () => Promise<any>,
-    operationName: string
-  ): Promise<{
-    success: boolean;
-    message: string;
-    transactionHash?: string;
-  }> {
-    console.log(`\n    Executing: ${operationName}`);
-
-    const result = await withRetry(
-      async () => {
-        const tx = await operation();
-        const receipt = await tx.wait();
-        return receipt.hash;
-      },
-      { maxAttempts: 2, initialDelayMs: 500, maxDelayMs: 2000, backoffMultiplier: 2 }
-    );
-
-    if (result.success) {
-      return {
-        success: true,
-        message: `${operationName} completed successfully`,
-        transactionHash: result.result
-      };
-    } else {
-      return {
-        success: false,
-        message: result.lastError?.userMessage || "Operation failed"
-      };
-    }
-  }
-
   // Test the complete flow
   const grantResult = await safeConsentOperation(
     () => consentReceipt.connect(user)["giveConsent(string)"]("complete_flow_test"),
@@ -436,8 +438,8 @@ async function main() {
   console.log("    ├─────────────────────────────────────────────────────────┤");
   console.log("    │  GRACEFUL DEGRADATION                                   │");
   console.log("    │    • Try blockchain first                              │");
-  console.log("    │    • Fall back to cache on failure                     │");
-  console.log("    │    • Use stale cache with extended TTL                 │");
+  console.log("    │    • On failure, fall back to a cached denial only     │");
+  console.log("    │    • Never answer a failed read with a cached grant    │");
   console.log("    │    • Conservative fallback (deny access)               │");
   console.log("    ├─────────────────────────────────────────────────────────┤");
   console.log("    │  USER EXPERIENCE                                        │");
@@ -465,7 +467,9 @@ async function main() {
   console.log();
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
