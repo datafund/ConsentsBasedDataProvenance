@@ -176,7 +176,7 @@ describe("Security Tests", function () {
 
       it("should prevent non-owner from transferring ownership", async function () {
         await expect(
-          dataProvenance.connect(attacker).transferDataOwnership(
+          dataProvenance.connect(attacker).proposeDataOwnershipTransfer(
             dataHash,
             attacker.address
           )
@@ -185,7 +185,7 @@ describe("Security Tests", function () {
 
       it("should prevent transfer to zero address", async function () {
         await expect(
-          dataProvenance.connect(victim).transferDataOwnership(
+          dataProvenance.connect(victim).proposeDataOwnershipTransfer(
             dataHash,
             ethers.ZeroAddress
           )
@@ -194,7 +194,7 @@ describe("Security Tests", function () {
 
       it("should prevent transfer to self", async function () {
         await expect(
-          dataProvenance.connect(victim).transferDataOwnership(
+          dataProvenance.connect(victim).proposeDataOwnershipTransfer(
             dataHash,
             victim.address
           )

@@ -52,6 +52,8 @@ contract DataProvenance {
     address public contractAdmin;
     // True while a record's Restricted status was set by an operator (only an operator may lift it)
     mapping(bytes32 => bool) public restrictedByOperator;
+    // Two-step ownership transfer: data hash => proposed new owner
+    mapping(bytes32 => address) public pendingDataOwner;
 
     event DataRegistered(bytes32 indexed dataHash, address indexed owner, string dataType);
     event StorageRefLinked(bytes32 indexed dataHash, bytes32 indexed storageRef);
@@ -63,6 +65,8 @@ contract DataProvenance {
     event DataMerged(bytes32 indexed newDataHash, bytes32[] sourceDataHashes, string transformation);
     event DataStatusChanged(bytes32 indexed dataHash, DataStatus oldStatus, DataStatus newStatus);
     event DataOwnershipTransferred(bytes32 indexed dataHash, address indexed previousOwner, address indexed newOwner);
+    event DataOwnershipTransferProposed(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
+    event DataOwnershipTransferCancelled(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
 
     // RBAC modifiers
     modifier onlyRole(bytes32 role) {
@@ -391,19 +395,52 @@ contract DataProvenance {
         emit DataAccessed(_dataHash, msg.sender);
     }
 
-    /// @notice Transfer data ownership
+    /// @notice Propose a new owner for an Active record (step 1 of 2; replaces any earlier proposal)
     /// @param _dataHash Hash of data to transfer
-    /// @param _newOwner New owner address
-    function transferDataOwnership(bytes32 _dataHash, address _newOwner) public {
+    /// @param _newOwner Proposed new owner, who must accept
+    function proposeDataOwnershipTransfer(bytes32 _dataHash, address _newOwner) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        require(dataRecords[_dataHash].status == DataStatus.Active, "Data is not active");
         require(_newOwner != address(0), "Invalid new owner");
         require(_newOwner != msg.sender, "Already the owner");
 
-        address previousOwner = dataRecords[_dataHash].owner;
-        dataRecords[_dataHash].owner = _newOwner;
-        userDataRecords[_newOwner].push(_dataHash);
+        pendingDataOwner[_dataHash] = _newOwner;
+        emit DataOwnershipTransferProposed(_dataHash, msg.sender, _newOwner);
+    }
 
-        emit DataOwnershipTransferred(_dataHash, previousOwner, _newOwner);
+    /// @notice Cancel a pending ownership proposal (owner only)
+    /// @param _dataHash Hash of data
+    function cancelDataOwnershipTransfer(bytes32 _dataHash) public {
+        require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        address proposed = pendingDataOwner[_dataHash];
+        require(proposed != address(0), "No pending transfer");
+
+        delete pendingDataOwner[_dataHash];
+        emit DataOwnershipTransferCancelled(_dataHash, msg.sender, proposed);
+    }
+
+    /// @notice Accept a proposed ownership transfer of an Active record (step 2 of 2)
+    /// @dev Moves the hash from the former owner's record list to the caller's
+    /// @param _dataHash Hash of data
+    function acceptDataOwnershipTransfer(bytes32 _dataHash) public {
+        require(pendingDataOwner[_dataHash] == msg.sender && msg.sender != address(0), "Not the proposed owner");
+        require(dataRecords[_dataHash].status == DataStatus.Active, "Data is not active");
+
+        address previousOwner = dataRecords[_dataHash].owner;
+        delete pendingDataOwner[_dataHash];
+        dataRecords[_dataHash].owner = msg.sender;
+
+        bytes32[] storage previousList = userDataRecords[previousOwner];
+        for (uint256 i = 0; i < previousList.length; i++) {
+            if (previousList[i] == _dataHash) {
+                previousList[i] = previousList[previousList.length - 1];
+                previousList.pop();
+                break;
+            }
+        }
+        userDataRecords[msg.sender].push(_dataHash);
+
+        emit DataOwnershipTransferred(_dataHash, previousOwner, msg.sender);
     }
 
     /// @notice Change data status (only owner)

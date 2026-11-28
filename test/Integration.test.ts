@@ -456,14 +456,16 @@ describe("Integration Tests", function () {
     });
 
     it("should allow ownership transfer", async function () {
-      await dataProvenance.connect(dataSubject).transferDataOwnership(DATA_HASH_1, dataProcessor.address);
+      await dataProvenance.connect(dataSubject).proposeDataOwnershipTransfer(DATA_HASH_1, dataProcessor.address);
+      await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(DATA_HASH_1);
 
       const record = await dataProvenance.getDataRecord(DATA_HASH_1);
       expect(record.owner).to.equal(dataProcessor.address);
     });
 
     it("should allow new owner to transform data", async function () {
-      await dataProvenance.connect(dataSubject).transferDataOwnership(DATA_HASH_1, dataProcessor.address);
+      await dataProvenance.connect(dataSubject).proposeDataOwnershipTransfer(DATA_HASH_1, dataProcessor.address);
+      await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(DATA_HASH_1);
 
       // New owner can transform directly via DataProvenance
       await dataProvenance.connect(dataProcessor).recordTransformation(DATA_HASH_1, DATA_HASH_2, "new_owner_transform");
