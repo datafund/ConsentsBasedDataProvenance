@@ -50,6 +50,8 @@ contract DataProvenance {
     // RBAC: Track all role members for enumeration
     mapping(bytes32 => address[]) private _roleMembers;
     address public contractAdmin;
+    // True while a record's Restricted status was set by an operator (only an operator may lift it)
+    mapping(bytes32 => bool) public restrictedByOperator;
 
     event DataRegistered(bytes32 indexed dataHash, address indexed owner, string dataType);
     event StorageRefLinked(bytes32 indexed dataHash, bytes32 indexed storageRef);
@@ -151,15 +153,18 @@ contract DataProvenance {
     // ============ Operator Functions (RBAC) ============
 
     /// @notice Set data status (operator role - for compliance)
+    /// @dev Deleted is final. A Restricted status set here can be lifted only by an operator.
     /// @param _dataHash Hash of data
     /// @param _newStatus New status
     function operatorSetDataStatus(bytes32 _dataHash, DataStatus _newStatus) public onlyRole(OPERATOR_ROLE) {
         require(dataRecords[_dataHash].owner != address(0), "Data does not exist");
 
         DataStatus oldStatus = dataRecords[_dataHash].status;
+        require(oldStatus != DataStatus.Deleted, "Data is deleted");
         require(oldStatus != _newStatus, "Status unchanged");
 
         dataRecords[_dataHash].status = _newStatus;
+        restrictedByOperator[_dataHash] = _newStatus == DataStatus.Restricted;
         emit DataStatusChanged(_dataHash, oldStatus, _newStatus);
     }
 
@@ -263,6 +268,7 @@ contract DataProvenance {
     /// @param _storageRef Reference to where the data is stored (e.g. Swarm hash)
     function setStorageRef(bytes32 _dataHash, bytes32 _storageRef) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        require(dataRecords[_dataHash].status != DataStatus.Deleted, "Data is deleted");
         require(_storageRef != bytes32(0), "Invalid storage ref");
         require(_storageRef != _dataHash, "Storage ref cannot equal data hash");
         require(dataRecords[_dataHash].storageRef == bytes32(0), "Storage ref already set");
@@ -401,15 +407,22 @@ contract DataProvenance {
     }
 
     /// @notice Change data status (only owner)
+    /// @dev Deleted is final. The owner cannot lift a restriction an operator set.
     /// @param _dataHash Hash of data
     /// @param _newStatus New status
     function setDataStatus(bytes32 _dataHash, DataStatus _newStatus) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
 
         DataStatus oldStatus = dataRecords[_dataHash].status;
+        require(oldStatus != DataStatus.Deleted, "Data is deleted");
         require(oldStatus != _newStatus, "Status unchanged");
+        require(
+            !(restrictedByOperator[_dataHash] && _newStatus == DataStatus.Active),
+            "Restricted by operator"
+        );
 
         dataRecords[_dataHash].status = _newStatus;
+        restrictedByOperator[_dataHash] = false;
         emit DataStatusChanged(_dataHash, oldStatus, _newStatus);
     }
 

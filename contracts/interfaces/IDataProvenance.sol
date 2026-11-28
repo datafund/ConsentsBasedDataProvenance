@@ -38,6 +38,7 @@ interface IDataProvenance {
     function recordMergeTransformation(bytes32[] memory _sourceDataHashes, bytes32 _newDataHash, string memory _transformation, string memory _newDataType) external;
     function recordAccess(bytes32 _dataHash) external;
     function setDataStatus(bytes32 _dataHash, DataStatus _status) external;
+    function restrictedByOperator(bytes32 _dataHash) external view returns (bool);
     function transferDataOwnership(bytes32 _dataHash, address _newOwner) external;
     function getDataRecord(bytes32 _dataHash) external view returns (DataRecord memory);
     function getDataHashByStorageRef(bytes32 _storageRef) external view returns (bytes32);
