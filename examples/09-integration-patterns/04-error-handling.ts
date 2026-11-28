@@ -134,6 +134,8 @@ interface RetryOptions {
   backoffMultiplier: number;
 }
 
+// Only wrap operations that are safe to repeat: reads, or waiting for a
+// transaction already sent. Re-running a send makes a second transaction.
 async function withRetry<T>(
   operation: () => Promise<T>,
   options: RetryOptions = {
@@ -246,9 +248,17 @@ export async function safeConsentOperation(
 }> {
   console.log(`\n    Executing: ${operationName}`);
 
+  // Send once. Only the wait for this transaction's receipt is retried:
+  // re-running the send would put a second, independent write on chain.
+  let tx;
+  try {
+    tx = await operation();
+  } catch (error) {
+    return { success: false, message: parseContractError(error).userMessage };
+  }
+
   const result = await withRetry(
     async () => {
-      const tx = await operation();
       const receipt = await tx.wait();
       return receipt.hash;
     },
@@ -330,13 +340,10 @@ async function main() {
   // === SCENARIO 2: Retry with Exponential Backoff ===
   console.log("\n>>> Scenario 2: Retry with Exponential Backoff");
 
-  // Successful operation with retry wrapper
+  // Successful operation with retry wrapper (a read, which is safe to repeat)
   console.log("\n    Testing successful operation with retry:");
   const successResult = await withRetry(
-    async () => {
-      await consentReceipt.connect(user)["giveConsent(string)"]("retry_test");
-      return true;
-    },
+    async () => consentReceipt.getConsentStatus(user.address, "test_purpose"),
     { maxAttempts: 3, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2 }
   );
 
