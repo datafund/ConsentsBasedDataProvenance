@@ -368,13 +368,18 @@ function mergeDataWithConsent(
     string memory _consentPurpose
 ) public;
 
+// Hand registry ownership to the registrant (the registrant then accepts in DataProvenance)
+function proposeOwnershipToRegistrant(bytes32 _dataHash) public;
+function dataRegistrant(bytes32 _dataHash) public view returns (address);
+
 // Restrict data after consent revocation
 function restrictDataForPurpose(string memory _consentPurpose) public;
 ```
 
 What the coordinator does today:
-- A record registered with `registerDataWithConsent`, `transformDataWithConsent`, or `mergeDataWithConsent` is owned in `DataProvenance` by the coordinator, not by the user. The user cannot transfer it, set its status, grant access to it through `DataAccessControl`, or request its deletion through `DataDeletion`.
-- `transformDataWithConsent` and `mergeDataWithConsent` check only that the caller has consent for the purpose the caller names. They do not check who registered the source records, so any caller with any consent can transform or merge any record the coordinator owns.
+- A record registered with `registerDataWithConsent`, `transformDataWithConsent`, or `mergeDataWithConsent` is owned in `DataProvenance` by the coordinator, not by the user. The coordinator records the registrant of each hash (`dataRegistrant`; for `registerDataForWithConsent`, the actual owner). While the coordinator owns the record, the user cannot transfer it, set its status, grant access to it through `DataAccessControl`, or request its deletion through `DataDeletion`.
+- The registrant can take registry ownership of its record: `proposeOwnershipToRegistrant(dataHash)` makes the coordinator propose the registrant in `DataProvenance` (Active records only), and the registrant then calls `acceptDataOwnershipTransfer(dataHash)` there. After that the coordinator can no longer transform, merge or restrict the record.
+- `transformDataWithConsent` and `mergeDataWithConsent` accept only the registrant of every source record, and only while that registrant has consent both for the purpose it names and for the purpose stored with each source record. The new record is registered to the caller under the named purpose.
 - `accessDataWithConsent` and `isDataAccessAllowed` check the consent of the caller (or of the address passed in), not the consent of the user who registered the record. `isDataAccessAllowed` does not check the record's registry status. `accessDataWithConsent` reverts for a record that is not Active.
 - `restrictDataForPurpose` can restrict only records the coordinator owns in the registry. Records registered with `registerDataForWithConsent` are owned by the actual owner, and records already Restricted or Deleted cannot be changed; the call skips these without reporting them, and its event counts only the records it restricted.
 

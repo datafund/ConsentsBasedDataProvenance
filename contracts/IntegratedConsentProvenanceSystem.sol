@@ -14,6 +14,9 @@ contract IntegratedConsentProvenanceSystem {
     // Track data registered by each user through this contract
     mapping(address => bytes32[]) private userRegisteredData;
 
+    // The account that registered each hash through this contract (the actual owner for a delegated registration)
+    mapping(bytes32 => address) public dataRegistrant;
+
     event DataRegisteredWithConsent(
         bytes32 indexed dataHash,
         address indexed owner,
@@ -76,6 +79,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerData(_dataHash, _dataType);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_dataHash);
 
         emit DataRegisteredWithConsent(_dataHash, msg.sender, _dataType, _consentPurpose);
@@ -99,6 +103,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerData(_dataHash, _dataType, _storageRef);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_dataHash);
 
         emit DataRegisteredWithConsent(_dataHash, msg.sender, _dataType, _consentPurpose);
@@ -129,6 +134,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerDataFor(_dataHash, _dataType, _actualOwner);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = _actualOwner;
         userRegisteredData[_actualOwner].push(_dataHash);
 
         emit DelegatedDataRegistered(_dataHash, _actualOwner, msg.sender, _dataType, _consentPurpose);
@@ -161,6 +167,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerDataFor(_dataHash, _dataType, _actualOwner, _storageRef);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = _actualOwner;
         userRegisteredData[_actualOwner].push(_dataHash);
 
         emit DelegatedDataRegistered(_dataHash, _actualOwner, msg.sender, _dataType, _consentPurpose);
@@ -180,6 +187,7 @@ contract IntegratedConsentProvenanceSystem {
     }
 
     /// @notice Transform data with consent verification
+    /// @dev Only the registrant of the original may call, while it consents to the original's stored purpose
     /// @param _originalDataHash Hash of original data
     /// @param _newDataHash Hash of transformed data
     /// @param _transformation Transformation description
@@ -195,8 +203,11 @@ contract IntegratedConsentProvenanceSystem {
             "No valid consent for this purpose"
         );
 
+        _requireRegistrantConsent(_originalDataHash);
+
         provenanceContract.recordTransformation(_originalDataHash, _newDataHash, _transformation);
         dataConsentPurpose[_newDataHash] = _consentPurpose;
+        dataRegistrant[_newDataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_newDataHash);
 
         emit DataTransformedWithConsent(
@@ -208,6 +219,7 @@ contract IntegratedConsentProvenanceSystem {
     }
 
     /// @notice Merge multiple data sources with consent verification
+    /// @dev The caller must be the registrant of every source and consent to each source's stored purpose
     /// @param _sourceDataHashes Array of source data hashes
     /// @param _newDataHash Hash of the merged output data
     /// @param _transformation Description of the merge transformation
@@ -225,8 +237,13 @@ contract IntegratedConsentProvenanceSystem {
             "No valid consent for this purpose"
         );
 
+        for (uint256 i = 0; i < _sourceDataHashes.length; i++) {
+            _requireRegistrantConsent(_sourceDataHashes[i]);
+        }
+
         provenanceContract.recordMergeTransformation(_sourceDataHashes, _newDataHash, _transformation, _newDataType);
         dataConsentPurpose[_newDataHash] = _consentPurpose;
+        dataRegistrant[_newDataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_newDataHash);
 
         emit DataMergedWithConsent(
@@ -234,6 +251,24 @@ contract IntegratedConsentProvenanceSystem {
             _sourceDataHashes,
             _transformation,
             _consentPurpose
+        );
+    }
+
+    /// @notice Propose the registrant as registry owner of its record (step 1 of 2)
+    /// @dev The registrant completes it with acceptDataOwnershipTransfer in DataProvenance.
+    ///      Only an Active record this contract owns in the registry can be proposed.
+    /// @param _dataHash Hash of data registered by the caller through this contract
+    function proposeOwnershipToRegistrant(bytes32 _dataHash) public {
+        require(dataRegistrant[_dataHash] == msg.sender, "Not the registrant");
+        provenanceContract.proposeDataOwnershipTransfer(_dataHash, msg.sender);
+    }
+
+    /// @dev The caller must be the registrant of the record and still consent to its stored purpose
+    function _requireRegistrantConsent(bytes32 _dataHash) private view {
+        require(dataRegistrant[_dataHash] == msg.sender, "Not the registrant");
+        require(
+            consentContract.getConsentStatus(msg.sender, dataConsentPurpose[_dataHash]),
+            "No valid consent for the record's purpose"
         );
     }
 
