@@ -134,7 +134,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(user).registerDataWithConsent(
+  await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     userProfileHash,
     "user_profile",
     "account_management"

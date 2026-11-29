@@ -78,7 +78,7 @@ async function main() {
     })
   ));
 
-  await dataProvenance.connect(dataOwner).registerData(dataHash, "sensitive_dataset");
+  await dataProvenance.connect(dataOwner)["registerData(bytes32,string)"](dataHash, "sensitive_dataset");
 
   console.log(`    ✓ Data registered`);
   console.log(`      Hash: ${dataHash.slice(0, 20)}...`);
@@ -135,7 +135,7 @@ async function main() {
   for (const grantee of grantees) {
     const grant = await accessControl.getAccessGrant(dataHash, grantee);
     const expiry = new Date(Number(grant.validUntil) * 1000).toLocaleDateString();
-    const level = AccessLevelNames[grant.level];
+    const level = AccessLevelNames[Number(grant.level)];
 
     console.log(`\n    Grantee: ${grantee.slice(0, 10)}...`);
     console.log(`      Level: ${level}`);
@@ -188,7 +188,7 @@ async function main() {
 
   // Verify upgrade
   const processorGrant = await accessControl.getAccessGrant(dataHash, processor.address);
-  console.log(`    New level: ${AccessLevelNames[processorGrant.level]}`);
+  console.log(`    New level: ${AccessLevelNames[Number(processorGrant.level)]}`);
 
   // Step 6: Revoke viewer access
   console.log("\n>>> Step 6: Revoke viewer access");
@@ -223,7 +223,7 @@ async function main() {
     if (!grant.isActive) {
       status = "REVOKED";
     } else if (valid) {
-      status = AccessLevelNames[grant.level];
+      status = AccessLevelNames[Number(grant.level)];
     } else {
       status = "EXPIRED";
     }

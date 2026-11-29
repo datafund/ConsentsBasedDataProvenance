@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { ContractEventPayload } from "ethers";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -68,55 +69,59 @@ async function main() {
   // Step 1: Set up event listeners
   console.log("\n>>> Step 1: Setting up event listeners");
 
+  // A listener receives the event's arguments in order, then the payload.
+  // ethers passes a ContractEventPayload (whose log has the block number);
+  // the generated types declare that last argument as the log itself.
+
   // ConsentReceipt events
-  consentReceipt.on("ConsentGiven", (user, purpose, event) => {
+  consentReceipt.on(consentReceipt.filters.ConsentGiven, (user, purpose, timestamp, expiryTime, event) => {
     capturedEvents.push({
       type: "ConsentGiven",
       contract: "ConsentReceipt",
       data: { user, purpose },
-      block: event.log.blockNumber
+      block: (event as unknown as ContractEventPayload).log.blockNumber
     });
     console.log(`    📥 Event: ConsentGiven - User: ${user.slice(0, 10)}...`);
   });
 
-  consentReceipt.on("ConsentRevoked", (user, purpose, event) => {
+  consentReceipt.on(consentReceipt.filters.ConsentRevoked, (user, purpose, timestamp, event) => {
     capturedEvents.push({
       type: "ConsentRevoked",
       contract: "ConsentReceipt",
       data: { user, purpose },
-      block: event.log.blockNumber
+      block: (event as unknown as ContractEventPayload).log.blockNumber
     });
     console.log(`    📥 Event: ConsentRevoked - User: ${user.slice(0, 10)}...`);
   });
 
   // DataProvenance events
-  dataProvenance.on("DataRegistered", (hash, owner, event) => {
+  dataProvenance.on(dataProvenance.filters.DataRegistered, (hash, owner, dataType, event) => {
     capturedEvents.push({
       type: "DataRegistered",
       contract: "DataProvenance",
       data: { hash, owner },
-      block: event.log.blockNumber
+      block: (event as unknown as ContractEventPayload).log.blockNumber
     });
     console.log(`    📥 Event: DataRegistered - Hash: ${hash.slice(0, 15)}...`);
   });
 
-  dataProvenance.on("DataTransformed", (originalHash, newHash, transformer, event) => {
+  dataProvenance.on(dataProvenance.filters.DataTransformed, (originalHash, newHash, transformation, event) => {
     capturedEvents.push({
       type: "DataTransformed",
       contract: "DataProvenance",
-      data: { originalHash, newHash, transformer },
-      block: event.log.blockNumber
+      data: { originalHash, newHash, transformation },
+      block: (event as unknown as ContractEventPayload).log.blockNumber
     });
     console.log(`    📥 Event: DataTransformed - New: ${newHash.slice(0, 15)}...`);
   });
 
   // AuditLog events
-  auditLog.on("AuditRecorded", (index, action, actor, subjectId, relatedData, event) => {
+  auditLog.on(auditLog.filters.AuditRecorded, (index, action, actor, subjectId, event) => {
     capturedEvents.push({
       type: "AuditRecorded",
       contract: "AuditLog",
       data: { index: Number(index), action: Number(action), actor, subjectId },
-      block: event.log.blockNumber
+      block: (event as unknown as ContractEventPayload).log.blockNumber
     });
     console.log(`    📥 Event: AuditRecorded - Index: ${index}`);
   });
@@ -136,7 +141,7 @@ async function main() {
   // Register data
   console.log("    Action: Controller registers data");
   const dataHash = ethers.keccak256(ethers.toUtf8Bytes("sample_data"));
-  await dataProvenance.connect(controller).registerData(dataHash, "sample_data");
+  await dataProvenance.connect(controller)["registerData(bytes32,string)"](dataHash, "sample_data");
 
   await new Promise(resolve => setTimeout(resolve, 100));
 
@@ -160,11 +165,10 @@ async function main() {
   // Transform data
   console.log("    Action: Transforming data");
   const newDataHash = ethers.keccak256(ethers.toUtf8Bytes("transformed_data"));
-  await dataProvenance.connect(controller).transformData(
+  await dataProvenance.connect(controller).recordTransformation(
     dataHash,
     newDataHash,
-    "anonymization",
-    "Remove PII"
+    "anonymization: Remove PII"
   );
 
   await new Promise(resolve => setTimeout(resolve, 100));
