@@ -103,7 +103,9 @@ async function main() {
 
   // recordTransformation only accepts the owner of the source record, so the
   // sensor operator first hands the raw record over to the data processor.
-  await dataProvenance.connect(sensorOperator).transferDataOwnership(rawDataHash, dataProcessor.address);
+  // A transfer is two-step: the owner proposes, the new owner accepts.
+  await dataProvenance.connect(sensorOperator).proposeDataOwnershipTransfer(rawDataHash, dataProcessor.address);
+  await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(rawDataHash);
 
   await dataProvenance.connect(dataProcessor).recordTransformation(
     rawDataHash,
@@ -135,7 +137,8 @@ async function main() {
   ));
 
   // Hand the calibrated record to quality control, which records the next step.
-  await dataProvenance.connect(dataProcessor).transferDataOwnership(calibratedDataHash, qualityControl.address);
+  await dataProvenance.connect(dataProcessor).proposeDataOwnershipTransfer(calibratedDataHash, qualityControl.address);
+  await dataProvenance.connect(qualityControl).acceptDataOwnershipTransfer(calibratedDataHash);
 
   await dataProvenance.connect(qualityControl).recordTransformation(
     calibratedDataHash,
@@ -169,7 +172,8 @@ async function main() {
   ));
 
   // Hand the validated record back to the data processor for aggregation.
-  await dataProvenance.connect(qualityControl).transferDataOwnership(validatedDataHash, dataProcessor.address);
+  await dataProvenance.connect(qualityControl).proposeDataOwnershipTransfer(validatedDataHash, dataProcessor.address);
+  await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(validatedDataHash);
 
   await dataProvenance.connect(dataProcessor).recordTransformation(
     validatedDataHash,

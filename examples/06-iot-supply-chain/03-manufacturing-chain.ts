@@ -105,7 +105,9 @@ async function main() {
 
   // recordTransformation only accepts the owner of the source record, so each
   // stage hands its record to the next stage before that stage records its step.
-  await dataProvenance.connect(rawMaterialSupplier).transferDataOwnership(rawMaterialsHash, assemblyLine.address);
+  // A transfer is two-step: the owner proposes, the next stage accepts.
+  await dataProvenance.connect(rawMaterialSupplier).proposeDataOwnershipTransfer(rawMaterialsHash, assemblyLine.address);
+  await dataProvenance.connect(assemblyLine).acceptDataOwnershipTransfer(rawMaterialsHash);
 
   await dataProvenance.connect(assemblyLine).recordTransformation(
     rawMaterialsHash,
@@ -141,7 +143,8 @@ async function main() {
     JSON.stringify(qcData)
   ));
 
-  await dataProvenance.connect(assemblyLine).transferDataOwnership(assemblyHash, qcDepartment.address);
+  await dataProvenance.connect(assemblyLine).proposeDataOwnershipTransfer(assemblyHash, qcDepartment.address);
+  await dataProvenance.connect(qcDepartment).acceptDataOwnershipTransfer(assemblyHash);
 
   await dataProvenance.connect(qcDepartment).recordTransformation(
     assemblyHash,
@@ -176,7 +179,8 @@ async function main() {
     JSON.stringify(packagingData)
   ));
 
-  await dataProvenance.connect(qcDepartment).transferDataOwnership(qcHash, packaging.address);
+  await dataProvenance.connect(qcDepartment).proposeDataOwnershipTransfer(qcHash, packaging.address);
+  await dataProvenance.connect(packaging).acceptDataOwnershipTransfer(qcHash);
 
   await dataProvenance.connect(packaging).recordTransformation(
     qcHash,
@@ -211,7 +215,8 @@ async function main() {
     JSON.stringify(shippingData)
   ));
 
-  await dataProvenance.connect(packaging).transferDataOwnership(packagingHash, shipping.address);
+  await dataProvenance.connect(packaging).proposeDataOwnershipTransfer(packagingHash, shipping.address);
+  await dataProvenance.connect(shipping).acceptDataOwnershipTransfer(packagingHash);
 
   await dataProvenance.connect(shipping).recordTransformation(
     packagingHash,
