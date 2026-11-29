@@ -692,7 +692,8 @@ describe("DataProvenance", function () {
     });
 
     it("should allow owner to transfer ownership", async function () {
-      await expect(dataProvenance.connect(user1).transferDataOwnership(DATA_HASH_1, user2.address))
+      await dataProvenance.connect(user1).proposeDataOwnershipTransfer(DATA_HASH_1, user2.address);
+      await expect(dataProvenance.connect(user2).acceptDataOwnershipTransfer(DATA_HASH_1))
         .to.emit(dataProvenance, "DataOwnershipTransferred")
         .withArgs(DATA_HASH_1, user1.address, user2.address);
 
@@ -702,19 +703,19 @@ describe("DataProvenance", function () {
 
     it("should revert when non-owner tries to transfer", async function () {
       await expect(
-        dataProvenance.connect(user2).transferDataOwnership(DATA_HASH_1, user2.address)
+        dataProvenance.connect(user2).proposeDataOwnershipTransfer(DATA_HASH_1, user2.address)
       ).to.be.revertedWith("Not the owner");
     });
 
     it("should revert when transferring to zero address", async function () {
       await expect(
-        dataProvenance.connect(user1).transferDataOwnership(DATA_HASH_1, ethers.ZeroAddress)
+        dataProvenance.connect(user1).proposeDataOwnershipTransfer(DATA_HASH_1, ethers.ZeroAddress)
       ).to.be.revertedWith("Invalid new owner");
     });
 
     it("should revert when transferring to self", async function () {
       await expect(
-        dataProvenance.connect(user1).transferDataOwnership(DATA_HASH_1, user1.address)
+        dataProvenance.connect(user1).proposeDataOwnershipTransfer(DATA_HASH_1, user1.address)
       ).to.be.revertedWith("Already the owner");
     });
   });

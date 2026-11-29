@@ -176,7 +176,7 @@ describe("Security Tests", function () {
 
       it("should prevent non-owner from transferring ownership", async function () {
         await expect(
-          dataProvenance.connect(attacker).transferDataOwnership(
+          dataProvenance.connect(attacker).proposeDataOwnershipTransfer(
             dataHash,
             attacker.address
           )
@@ -185,7 +185,7 @@ describe("Security Tests", function () {
 
       it("should prevent transfer to zero address", async function () {
         await expect(
-          dataProvenance.connect(victim).transferDataOwnership(
+          dataProvenance.connect(victim).proposeDataOwnershipTransfer(
             dataHash,
             ethers.ZeroAddress
           )
@@ -194,7 +194,7 @@ describe("Security Tests", function () {
 
       it("should prevent transfer to self", async function () {
         await expect(
-          dataProvenance.connect(victim).transferDataOwnership(
+          dataProvenance.connect(victim).proposeDataOwnershipTransfer(
             dataHash,
             victim.address
           )
@@ -1000,7 +1000,8 @@ describe("Security Tests", function () {
           "analytics"
         );
 
-        // Attacker has no consent
+        // The registrant revokes; the attacker has no consent of its own either
+        await consentReceipt.connect(victim).revokeConsent(0);
         await expect(
           integratedSystem.connect(attacker).accessDataWithConsent(dataHash, "analytics")
         ).to.be.revertedWith("No valid consent for this purpose");

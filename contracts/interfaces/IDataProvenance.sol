@@ -27,6 +27,8 @@ interface IDataProvenance {
     event DataAccessed(bytes32 indexed dataHash, address indexed accessor);
     event DataStatusChanged(bytes32 indexed dataHash, DataStatus oldStatus, DataStatus newStatus);
     event DataOwnershipTransferred(bytes32 indexed dataHash, address indexed oldOwner, address indexed newOwner);
+    event DataOwnershipTransferProposed(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
+    event DataOwnershipTransferCancelled(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
 
     function registerData(bytes32 _dataHash, string memory _dataType) external;
     function registerData(bytes32 _dataHash, string memory _dataType, bytes32 _storageRef) external;
@@ -38,7 +40,11 @@ interface IDataProvenance {
     function recordMergeTransformation(bytes32[] memory _sourceDataHashes, bytes32 _newDataHash, string memory _transformation, string memory _newDataType) external;
     function recordAccess(bytes32 _dataHash) external;
     function setDataStatus(bytes32 _dataHash, DataStatus _status) external;
-    function transferDataOwnership(bytes32 _dataHash, address _newOwner) external;
+    function restrictedByOperator(bytes32 _dataHash) external view returns (bool);
+    function proposeDataOwnershipTransfer(bytes32 _dataHash, address _newOwner) external;
+    function cancelDataOwnershipTransfer(bytes32 _dataHash) external;
+    function acceptDataOwnershipTransfer(bytes32 _dataHash) external;
+    function pendingDataOwner(bytes32 _dataHash) external view returns (address);
     function getDataRecord(bytes32 _dataHash) external view returns (DataRecord memory);
     function getDataHashByStorageRef(bytes32 _storageRef) external view returns (bytes32);
     function setStorageRef(bytes32 _dataHash, bytes32 _storageRef) external;

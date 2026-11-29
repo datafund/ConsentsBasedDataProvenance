@@ -53,6 +53,7 @@ contract ConsentAuditLog {
         emit RecorderAuthorized(_recorder, _authorized);
     }
 
+    /// @notice Record an audit entry; the actor stored is the authorised recorder (msg.sender)
     function recordAudit(
         AuditAction _action,
         bytes32 _subjectId,
@@ -63,17 +64,17 @@ contract ConsentAuditLog {
 
         auditLog.push(AuditEntry({
             timestamp: block.timestamp,
-            actor: tx.origin,
+            actor: msg.sender,
             action: _action,
             subjectId: _subjectId,
             relatedId: _relatedId,
             metadata: _metadata
         }));
 
-        actorAuditIndices[tx.origin].push(index);
+        actorAuditIndices[msg.sender].push(index);
         subjectAuditIndices[_subjectId].push(index);
 
-        emit AuditRecorded(index, _action, tx.origin, _subjectId);
+        emit AuditRecorded(index, _action, msg.sender, _subjectId);
     }
 
     function getAuditCount() external view returns (uint256) {

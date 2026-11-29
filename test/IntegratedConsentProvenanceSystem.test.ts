@@ -161,6 +161,8 @@ describe("IntegratedConsentProvenanceSystem", function () {
     });
 
     it("should revert without valid consent", async function () {
+      // The registrant's consent decides; user2 has none of its own either.
+      await consentReceipt.connect(user1).revokeConsent(0);
       await expect(
         integratedSystem.connect(user2).accessDataWithConsent(DATA_HASH_1, "analytics")
       ).to.be.revertedWith("No valid consent for this purpose");
@@ -240,6 +242,8 @@ describe("IntegratedConsentProvenanceSystem", function () {
     });
 
     it("should return false when user has no consent", async function () {
+      // The registrant's consent decides; user2 has none of its own either.
+      await consentReceipt.connect(user1).revokeConsent(0);
       expect(await integratedSystem.isDataAccessAllowed(user2.address, DATA_HASH_1)).to.be.false;
     });
 

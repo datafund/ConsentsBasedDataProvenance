@@ -22,6 +22,7 @@ describe("DataDeletion", function () {
         const DataDeletionFactory = await ethers.getContractFactory("DataDeletion");
         dataDeletion = await DataDeletionFactory.deploy(await dataProvenance.getAddress());
         await dataDeletion.waitForDeployment();
+        await dataProvenance.connect(owner).grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
         await dataProvenance.connect(user1).registerData(DATA_HASH_1, "personal");
     });

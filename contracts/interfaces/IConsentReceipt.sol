@@ -16,6 +16,7 @@ interface IConsentReceipt {
     function giveConsent(string memory _purpose) external;
     function giveConsent(string memory _purpose, uint256 _expiryTime) external;
     function revokeConsent(uint256 _consentIndex) external;
+    function revokeConsentForPurpose(string memory _purpose) external;
     function getConsentStatus(address _user, string memory _purpose) external view returns (bool);
     function getUserConsents(address _user) external view returns (Consent[] memory);
     function getUserConsentsCount(address _user) external view returns (uint256);

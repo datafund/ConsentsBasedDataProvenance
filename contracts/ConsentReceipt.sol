@@ -73,13 +73,33 @@ contract ConsentReceipt {
     }
 
     /// @notice Revoke consent by index
+    /// @dev Revokes this one entry only: another live entry for the same purpose keeps consent
+    ///      valid (use revokeConsentForPurpose for all of them). Advances the caller's signature
+    ///      nonce, so every signed consent handed out earlier can no longer be submitted.
     /// @param _index The index of the consent to revoke
     function revokeConsent(uint256 _index) public {
         require(_index < userConsents[msg.sender].length, "Invalid consent index");
         require(userConsents[msg.sender][_index].isValid, "Consent already revoked");
 
         userConsents[msg.sender][_index].isValid = false;
+        signatureNonces[msg.sender]++;
         emit ConsentRevoked(msg.sender, userConsents[msg.sender][_index].purpose, block.timestamp);
+    }
+
+    /// @notice Revoke every live consent entry of the caller for one purpose
+    /// @dev Advances the caller's signature nonce, so every signed consent handed out earlier
+    ///      can no longer be submitted.
+    /// @param _purpose The purpose whose consent entries are revoked
+    function revokeConsentForPurpose(string memory _purpose) public {
+        uint256[] storage indices = purposeConsentIndices[msg.sender][keccak256(bytes(_purpose))];
+        for (uint256 i = 0; i < indices.length; i++) {
+            Consent storage consent = userConsents[msg.sender][indices[i]];
+            if (consent.isValid) {
+                consent.isValid = false;
+                emit ConsentRevoked(msg.sender, _purpose, block.timestamp);
+            }
+        }
+        signatureNonces[msg.sender]++;
     }
 
     /// @notice Check if user has valid consent for a purpose

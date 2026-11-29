@@ -12,6 +12,7 @@ contract DataAccessControl {
         uint256 validUntil;
         bytes32 consentReceiptId;
         bool isActive;
+        address grantor;
     }
 
     DataProvenance public provenanceContract;
@@ -40,6 +41,7 @@ contract DataAccessControl {
     ) external {
         DataProvenance.DataRecord memory record = provenanceContract.getDataRecord(_dataHash);
         require(record.owner == msg.sender, "Not the data owner");
+        require(record.status == DataProvenance.DataStatus.Active, "Data is not active");
         require(_grantee != address(0), "Invalid grantee");
         require(_grantee != msg.sender, "Cannot grant to self");
         require(_level != AccessLevel.None, "Invalid access level");
@@ -56,7 +58,8 @@ contract DataAccessControl {
             level: _level,
             validUntil: _validUntil,
             consentReceiptId: _consentReceiptId,
-            isActive: true
+            isActive: true,
+            grantor: msg.sender
         });
 
         emit AccessGranted(_dataHash, _grantee, _level, _validUntil);
@@ -83,15 +86,14 @@ contract DataAccessControl {
         emit AccessLevelChanged(_dataHash, _grantee, oldLevel, _newLevel);
     }
 
+    /// @notice True if the accessor holds a grant of at least the required level
+    /// @dev A grant counts only while it is active and unexpired, the registry record exists and is
+    ///      Active, and the grantor still owns the record
     function checkAccess(bytes32 _dataHash, address _accessor, AccessLevel _requiredLevel)
         external view returns (bool)
     {
-        AccessGrant storage grant = accessGrants[_dataHash][_accessor];
-
-        if (!grant.isActive) return false;
-        if (grant.validUntil < block.timestamp) return false;
-
-        return uint8(grant.level) >= uint8(_requiredLevel);
+        if (!_isGrantValid(_dataHash, _accessor)) return false;
+        return uint8(accessGrants[_dataHash][_accessor].level) >= uint8(_requiredLevel);
     }
 
     function getAccessGrant(bytes32 _dataHash, address _grantee)
@@ -108,8 +110,18 @@ contract DataAccessControl {
         return userAccessibleData[_user];
     }
 
+    /// @notice True if the accessor holds a grant that counts (see checkAccess)
     function isAccessValid(bytes32 _dataHash, address _accessor) external view returns (bool) {
+        return _isGrantValid(_dataHash, _accessor);
+    }
+
+    function _isGrantValid(bytes32 _dataHash, address _accessor) internal view returns (bool) {
         AccessGrant storage grant = accessGrants[_dataHash][_accessor];
-        return grant.isActive && grant.validUntil >= block.timestamp;
+        if (!grant.isActive || grant.validUntil < block.timestamp) return false;
+
+        (, address recordOwner, , , , DataProvenance.DataStatus status) = provenanceContract.dataRecords(_dataHash);
+        return recordOwner != address(0)
+            && status == DataProvenance.DataStatus.Active
+            && recordOwner == grant.grantor;
     }
 }

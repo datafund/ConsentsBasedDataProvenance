@@ -14,6 +14,9 @@ contract IntegratedConsentProvenanceSystem {
     // Track data registered by each user through this contract
     mapping(address => bytes32[]) private userRegisteredData;
 
+    // The account that registered each hash through this contract (the actual owner for a delegated registration)
+    mapping(bytes32 => address) public dataRegistrant;
+
     event DataRegisteredWithConsent(
         bytes32 indexed dataHash,
         address indexed owner,
@@ -47,7 +50,8 @@ contract IntegratedConsentProvenanceSystem {
     event ConsentRevokedWithDataRestriction(
         address indexed user,
         uint256 consentIndex,
-        uint256 restrictedDataCount
+        uint256 restrictedDataCount,
+        uint256 unrestrictedDataCount
     );
 
     /// @notice Constructor with validation
@@ -76,6 +80,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerData(_dataHash, _dataType);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_dataHash);
 
         emit DataRegisteredWithConsent(_dataHash, msg.sender, _dataType, _consentPurpose);
@@ -99,6 +104,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerData(_dataHash, _dataType, _storageRef);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_dataHash);
 
         emit DataRegisteredWithConsent(_dataHash, msg.sender, _dataType, _consentPurpose);
@@ -129,6 +135,7 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerDataFor(_dataHash, _dataType, _actualOwner);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = _actualOwner;
         userRegisteredData[_actualOwner].push(_dataHash);
 
         emit DelegatedDataRegistered(_dataHash, _actualOwner, msg.sender, _dataType, _consentPurpose);
@@ -161,17 +168,21 @@ contract IntegratedConsentProvenanceSystem {
 
         provenanceContract.registerDataFor(_dataHash, _dataType, _actualOwner, _storageRef);
         dataConsentPurpose[_dataHash] = _consentPurpose;
+        dataRegistrant[_dataHash] = _actualOwner;
         userRegisteredData[_actualOwner].push(_dataHash);
 
         emit DelegatedDataRegistered(_dataHash, _actualOwner, msg.sender, _dataType, _consentPurpose);
     }
 
     /// @notice Access data with consent verification
+    /// @dev Checks the registrant's consent for the purpose stored with the record, not the caller's.
+    ///      The registry's accessor list records this contract; the event names the real caller.
     /// @param _dataHash Hash of data to access
-    /// @param _consentPurpose Purpose that must have valid consent
+    /// @param _consentPurpose Must be the purpose stored with the record
     function accessDataWithConsent(bytes32 _dataHash, string memory _consentPurpose) public {
         require(
-            consentContract.getConsentStatus(msg.sender, _consentPurpose),
+            keccak256(bytes(_consentPurpose)) == keccak256(bytes(dataConsentPurpose[_dataHash])) &&
+                isDataAccessAllowed(msg.sender, _dataHash),
             "No valid consent for this purpose"
         );
 
@@ -180,6 +191,7 @@ contract IntegratedConsentProvenanceSystem {
     }
 
     /// @notice Transform data with consent verification
+    /// @dev Only the registrant of the original may call, while it consents to the original's stored purpose
     /// @param _originalDataHash Hash of original data
     /// @param _newDataHash Hash of transformed data
     /// @param _transformation Transformation description
@@ -195,8 +207,11 @@ contract IntegratedConsentProvenanceSystem {
             "No valid consent for this purpose"
         );
 
+        _requireRegistrantConsent(_originalDataHash);
+
         provenanceContract.recordTransformation(_originalDataHash, _newDataHash, _transformation);
         dataConsentPurpose[_newDataHash] = _consentPurpose;
+        dataRegistrant[_newDataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_newDataHash);
 
         emit DataTransformedWithConsent(
@@ -208,6 +223,7 @@ contract IntegratedConsentProvenanceSystem {
     }
 
     /// @notice Merge multiple data sources with consent verification
+    /// @dev The caller must be the registrant of every source and consent to each source's stored purpose
     /// @param _sourceDataHashes Array of source data hashes
     /// @param _newDataHash Hash of the merged output data
     /// @param _transformation Description of the merge transformation
@@ -225,8 +241,13 @@ contract IntegratedConsentProvenanceSystem {
             "No valid consent for this purpose"
         );
 
+        for (uint256 i = 0; i < _sourceDataHashes.length; i++) {
+            _requireRegistrantConsent(_sourceDataHashes[i]);
+        }
+
         provenanceContract.recordMergeTransformation(_sourceDataHashes, _newDataHash, _transformation, _newDataType);
         dataConsentPurpose[_newDataHash] = _consentPurpose;
+        dataRegistrant[_newDataHash] = msg.sender;
         userRegisteredData[msg.sender].push(_newDataHash);
 
         emit DataMergedWithConsent(
@@ -237,39 +258,89 @@ contract IntegratedConsentProvenanceSystem {
         );
     }
 
+    /// @notice Propose the registrant as registry owner of its record (step 1 of 2)
+    /// @dev The registrant completes it with acceptDataOwnershipTransfer in DataProvenance.
+    ///      Only an Active record this contract owns in the registry can be proposed.
+    /// @param _dataHash Hash of data registered by the caller through this contract
+    function proposeOwnershipToRegistrant(bytes32 _dataHash) public {
+        require(dataRegistrant[_dataHash] == msg.sender, "Not the registrant");
+        provenanceContract.proposeDataOwnershipTransfer(_dataHash, msg.sender);
+    }
+
+    /// @dev The caller must be the registrant of the record and still consent to its stored purpose
+    function _requireRegistrantConsent(bytes32 _dataHash) private view {
+        require(dataRegistrant[_dataHash] == msg.sender, "Not the registrant");
+        require(
+            consentContract.getConsentStatus(msg.sender, dataConsentPurpose[_dataHash]),
+            "No valid consent for the record's purpose"
+        );
+    }
+
     /// @notice Revoke consent - user must call ConsentReceipt directly
     /// @dev This function is removed as it was a security vulnerability.
     ///      Users should call consentContract.revokeConsent() directly.
     ///      Data invalidation must be handled separately by the data owner.
 
     /// @notice Restrict data associated with a purpose after consent revocation
-    /// @dev Call this after revoking consent to restrict associated data
+    /// @dev Call this after revoking consent. Walks the caller's whole list; for a long list use
+    ///      restrictDataForPurposePaged. See that function for what is counted.
     /// @param _consentPurpose The purpose whose data should be restricted
     function restrictDataForPurpose(string memory _consentPurpose) public {
+        restrictDataForPurposePaged(_consentPurpose, 0, userRegisteredData[msg.sender].length);
+    }
+
+    /// @notice Restrict the caller's records under a purpose, one page of its list at a time
+    /// @dev Only Active records under the purpose are considered. Each is restricted if this
+    ///      contract owns it in the registry and counted as restricted; otherwise (for example a
+    ///      delegated registration, owned by the user) it stays Active and is counted as
+    ///      unrestricted. Records already Restricted or Deleted are left as they are and not counted.
+    /// @param _consentPurpose The purpose whose data should be restricted
+    /// @param _offset First index in the caller's list (getUserRegisteredData)
+    /// @param _limit Maximum number of list entries to visit
+    function restrictDataForPurposePaged(string memory _consentPurpose, uint256 _offset, uint256 _limit) public {
         // Verify user doesn't have valid consent anymore (they revoked it)
         require(
             !consentContract.getConsentStatus(msg.sender, _consentPurpose),
             "Consent still valid"
         );
 
-        // Use userRegisteredData which tracks data registered through this contract
-        bytes32[] memory userDataHashes = userRegisteredData[msg.sender];
+        bytes32[] storage userDataHashes = userRegisteredData[msg.sender];
+        uint256 end = userDataHashes.length;
+        if (_offset < end && _limit < end - _offset) {
+            end = _offset + _limit;
+        }
+        bytes32 purposeHash = keccak256(bytes(_consentPurpose));
         uint256 restrictedCount = 0;
+        uint256 unrestrictedCount = 0;
 
-        for (uint256 i = 0; i < userDataHashes.length; i++) {
+        for (uint256 i = _offset; i < end; i++) {
             bytes32 dataHash = userDataHashes[i];
-            // Check if this data was registered under the revoked consent purpose
-            if (keccak256(bytes(dataConsentPurpose[dataHash])) == keccak256(bytes(_consentPurpose))) {
-                // This contract is the owner in DataProvenance, so setDataStatus will work
-                try provenanceContract.setDataStatus(dataHash, DataProvenance.DataStatus.Restricted) {
-                    restrictedCount++;
-                } catch {
-                    // Data status might already be restricted or deleted, skip
-                }
+            if (keccak256(bytes(dataConsentPurpose[dataHash])) != purposeHash) {
+                continue;
+            }
+            (, address owner, , , , DataProvenance.DataStatus status) = provenanceContract.dataRecords(dataHash);
+            if (status != DataProvenance.DataStatus.Active) {
+                continue;
+            }
+            if (owner != address(this)) {
+                unrestrictedCount++;
+                continue;
+            }
+            try provenanceContract.setDataStatus(dataHash, DataProvenance.DataStatus.Restricted) {
+                restrictedCount++;
+            } catch {
+                unrestrictedCount++;
             }
         }
 
-        emit ConsentRevokedWithDataRestriction(msg.sender, 0, restrictedCount);
+        emit ConsentRevokedWithDataRestriction(msg.sender, 0, restrictedCount, unrestrictedCount);
+    }
+
+    /// @notice Get the number of data hashes the user registered through this contract
+    /// @param _user User address
+    /// @return uint256 Length of getUserRegisteredData(_user)
+    function getUserRegisteredDataCount(address _user) public view returns (uint256) {
+        return userRegisteredData[_user].length;
     }
 
     /// @notice Get user's registered data hashes through this contract
@@ -286,15 +357,22 @@ contract IntegratedConsentProvenanceSystem {
         return dataConsentPurpose[_dataHash];
     }
 
-    /// @notice Check if data access is allowed (has valid consent)
-    /// @param _user User address
+    /// @notice Check if consent-checked access to data is allowed
+    /// @dev The answer comes from the record's registrant, its registry status (Active) and the
+    ///      registrant's consent for the stored purpose; the caller's own consent does not count.
+    /// @param _user Caller asking for access (does not change the answer)
     /// @param _dataHash Data hash
     /// @return bool True if access allowed
     function isDataAccessAllowed(address _user, bytes32 _dataHash) public view returns (bool) {
-        string memory purpose = dataConsentPurpose[_dataHash];
-        if (bytes(purpose).length == 0) {
+        _user;
+        address registrant = dataRegistrant[_dataHash];
+        if (registrant == address(0)) {
             return false;
         }
-        return consentContract.getConsentStatus(_user, purpose);
+        (, , , , , DataProvenance.DataStatus status) = provenanceContract.dataRecords(_dataHash);
+        if (status != DataProvenance.DataStatus.Active) {
+            return false;
+        }
+        return consentContract.getConsentStatus(registrant, dataConsentPurpose[_dataHash]);
     }
 }

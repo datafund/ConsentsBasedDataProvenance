@@ -50,17 +50,27 @@ contract DataProvenance {
     // RBAC: Track all role members for enumeration
     mapping(bytes32 => address[]) private _roleMembers;
     address public contractAdmin;
+    // True while a record's Restricted status was set by an operator (only an operator may lift it)
+    mapping(bytes32 => bool) public restrictedByOperator;
+    // Two-step ownership transfer: data hash => proposed new owner
+    mapping(bytes32 => address) public pendingDataOwner;
+    // Two-step admin hand-over: address proposed by contractAdmin
+    address public pendingAdmin;
 
     event DataRegistered(bytes32 indexed dataHash, address indexed owner, string dataType);
     event StorageRefLinked(bytes32 indexed dataHash, bytes32 indexed storageRef);
     event DelegateAuthorized(address indexed owner, address indexed delegate, bool authorized);
     event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender);
     event RoleRevoked(bytes32 indexed role, address indexed account, address indexed sender);
+    event AdminTransferProposed(address indexed currentAdmin, address indexed proposedAdmin);
+    event AdminTransferred(address indexed previousAdmin, address indexed newAdmin);
     event DataTransformed(bytes32 indexed originalDataHash, bytes32 indexed newDataHash, string transformation);
     event DataAccessed(bytes32 indexed dataHash, address indexed accessor);
     event DataMerged(bytes32 indexed newDataHash, bytes32[] sourceDataHashes, string transformation);
     event DataStatusChanged(bytes32 indexed dataHash, DataStatus oldStatus, DataStatus newStatus);
     event DataOwnershipTransferred(bytes32 indexed dataHash, address indexed previousOwner, address indexed newOwner);
+    event DataOwnershipTransferProposed(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
+    event DataOwnershipTransferCancelled(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
 
     // RBAC modifiers
     modifier onlyRole(bytes32 role) {
@@ -99,13 +109,36 @@ contract DataProvenance {
     /// @param role Role identifier
     /// @param account Account to revoke role from
     function revokeRole(bytes32 role, address account) public onlyAdmin {
+        _checkAdminRemoval(role, account);
         _revokeRole(role, account);
     }
 
     /// @notice Renounce role (caller renounces their own role)
     /// @param role Role identifier
     function renounceRole(bytes32 role) public {
+        _checkAdminRemoval(role, msg.sender);
         _revokeRole(role, msg.sender);
+    }
+
+    /// @notice Propose a new contractAdmin (step 1 of 2); the zero address cancels a proposal
+    /// @param newAdmin Address that must call acceptAdmin
+    function proposeAdmin(address newAdmin) public {
+        require(msg.sender == contractAdmin, "Not the contract admin");
+        require(newAdmin != contractAdmin, "Already the contract admin");
+        pendingAdmin = newAdmin;
+        emit AdminTransferProposed(msg.sender, newAdmin);
+    }
+
+    /// @notice Accept the admin hand-over (step 2 of 2): the caller becomes contractAdmin and
+    ///         holds the admin role; the previous contractAdmin loses the admin role
+    function acceptAdmin() public {
+        require(msg.sender == pendingAdmin && msg.sender != address(0), "Not the proposed admin");
+        address previousAdmin = contractAdmin;
+        pendingAdmin = address(0);
+        _grantRole(ADMIN_ROLE, msg.sender);
+        contractAdmin = msg.sender;
+        _revokeRole(ADMIN_ROLE, previousAdmin);
+        emit AdminTransferred(previousAdmin, msg.sender);
     }
 
     /// @notice Get role member count
@@ -122,6 +155,14 @@ contract DataProvenance {
     function getRoleMember(bytes32 role, uint256 index) public view returns (address) {
         require(index < _roleMembers[role].length, "Index out of bounds");
         return _roleMembers[role][index];
+    }
+
+    /// @dev The last admin cannot be removed, and contractAdmin keeps the admin role until it hands over
+    function _checkAdminRemoval(bytes32 role, address account) private view {
+        if (role == ADMIN_ROLE && _roles[role][account]) {
+            require(_roleMembers[role].length > 1, "Cannot remove last admin");
+            require(account != contractAdmin, "Hand over contractAdmin first");
+        }
     }
 
     function _grantRole(bytes32 role, address account) internal {
@@ -151,19 +192,24 @@ contract DataProvenance {
     // ============ Operator Functions (RBAC) ============
 
     /// @notice Set data status (operator role - for compliance)
+    /// @dev Deleted is final. A Restricted status set here can be lifted only by an operator.
     /// @param _dataHash Hash of data
     /// @param _newStatus New status
     function operatorSetDataStatus(bytes32 _dataHash, DataStatus _newStatus) public onlyRole(OPERATOR_ROLE) {
         require(dataRecords[_dataHash].owner != address(0), "Data does not exist");
 
         DataStatus oldStatus = dataRecords[_dataHash].status;
+        require(oldStatus != DataStatus.Deleted, "Data is deleted");
         require(oldStatus != _newStatus, "Status unchanged");
 
         dataRecords[_dataHash].status = _newStatus;
+        restrictedByOperator[_dataHash] = _newStatus == DataStatus.Restricted;
         emit DataStatusChanged(_dataHash, oldStatus, _newStatus);
     }
 
     /// @notice Register new data
+    /// @dev A data hash and a storage reference belong to whoever registers them first.
+    ///      Registration is not proof of authorship.
     /// @param _dataHash The hash of the data
     /// @param _dataType The type/category of data
     function registerData(bytes32 _dataHash, string memory _dataType) public {
@@ -171,6 +217,8 @@ contract DataProvenance {
     }
 
     /// @notice Register new data with a storage reference
+    /// @dev A data hash and a storage reference belong to whoever registers them first.
+    ///      Registration is not proof of authorship.
     /// @param _dataHash The hash of the data
     /// @param _dataType The type/category of data
     /// @param _storageRef Reference to where the data is stored (e.g. Swarm hash)
@@ -219,6 +267,7 @@ contract DataProvenance {
     }
 
     /// @notice Internal registration logic shared by all registerData variants
+    /// @dev First come, first served: no check that the registrant created the data or stores it.
     function _registerData(
         bytes32 _dataHash,
         string memory _dataType,
@@ -259,10 +308,13 @@ contract DataProvenance {
     }
 
     /// @notice Set storage reference for an existing data record (set-once, immutable after)
+    /// @dev A storage reference belongs to whichever record claims it first; this is not proof
+    ///      that the owner stores the data there.
     /// @param _dataHash Hash of the data record
     /// @param _storageRef Reference to where the data is stored (e.g. Swarm hash)
     function setStorageRef(bytes32 _dataHash, bytes32 _storageRef) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        require(dataRecords[_dataHash].status != DataStatus.Deleted, "Data is deleted");
         require(_storageRef != bytes32(0), "Invalid storage ref");
         require(_storageRef != _dataHash, "Storage ref cannot equal data hash");
         require(dataRecords[_dataHash].storageRef == bytes32(0), "Storage ref already set");
@@ -368,6 +420,9 @@ contract DataProvenance {
     }
 
     /// @notice Record access to data
+    /// @dev Self-declared: any address can record an access to any Active record. The stored
+    ///      accessor list is capped at MAX_ACCESSORS (1,000) per record and is not evidence of
+    ///      who accessed the data.
     /// @param _dataHash Hash of data being accessed
     function recordAccess(bytes32 _dataHash) public {
         require(dataRecords[_dataHash].owner != address(0), "Data does not exist");
@@ -385,31 +440,71 @@ contract DataProvenance {
         emit DataAccessed(_dataHash, msg.sender);
     }
 
-    /// @notice Transfer data ownership
+    /// @notice Propose a new owner for an Active record (step 1 of 2; replaces any earlier proposal)
     /// @param _dataHash Hash of data to transfer
-    /// @param _newOwner New owner address
-    function transferDataOwnership(bytes32 _dataHash, address _newOwner) public {
+    /// @param _newOwner Proposed new owner, who must accept
+    function proposeDataOwnershipTransfer(bytes32 _dataHash, address _newOwner) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        require(dataRecords[_dataHash].status == DataStatus.Active, "Data is not active");
         require(_newOwner != address(0), "Invalid new owner");
         require(_newOwner != msg.sender, "Already the owner");
 
-        address previousOwner = dataRecords[_dataHash].owner;
-        dataRecords[_dataHash].owner = _newOwner;
-        userDataRecords[_newOwner].push(_dataHash);
+        pendingDataOwner[_dataHash] = _newOwner;
+        emit DataOwnershipTransferProposed(_dataHash, msg.sender, _newOwner);
+    }
 
-        emit DataOwnershipTransferred(_dataHash, previousOwner, _newOwner);
+    /// @notice Cancel a pending ownership proposal (owner only)
+    /// @param _dataHash Hash of data
+    function cancelDataOwnershipTransfer(bytes32 _dataHash) public {
+        require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
+        address proposed = pendingDataOwner[_dataHash];
+        require(proposed != address(0), "No pending transfer");
+
+        delete pendingDataOwner[_dataHash];
+        emit DataOwnershipTransferCancelled(_dataHash, msg.sender, proposed);
+    }
+
+    /// @notice Accept a proposed ownership transfer of an Active record (step 2 of 2)
+    /// @dev Moves the hash from the former owner's record list to the caller's
+    /// @param _dataHash Hash of data
+    function acceptDataOwnershipTransfer(bytes32 _dataHash) public {
+        require(pendingDataOwner[_dataHash] == msg.sender && msg.sender != address(0), "Not the proposed owner");
+        require(dataRecords[_dataHash].status == DataStatus.Active, "Data is not active");
+
+        address previousOwner = dataRecords[_dataHash].owner;
+        delete pendingDataOwner[_dataHash];
+        dataRecords[_dataHash].owner = msg.sender;
+
+        bytes32[] storage previousList = userDataRecords[previousOwner];
+        for (uint256 i = 0; i < previousList.length; i++) {
+            if (previousList[i] == _dataHash) {
+                previousList[i] = previousList[previousList.length - 1];
+                previousList.pop();
+                break;
+            }
+        }
+        userDataRecords[msg.sender].push(_dataHash);
+
+        emit DataOwnershipTransferred(_dataHash, previousOwner, msg.sender);
     }
 
     /// @notice Change data status (only owner)
+    /// @dev Deleted is final. The owner cannot lift a restriction an operator set.
     /// @param _dataHash Hash of data
     /// @param _newStatus New status
     function setDataStatus(bytes32 _dataHash, DataStatus _newStatus) public {
         require(dataRecords[_dataHash].owner == msg.sender, "Not the owner");
 
         DataStatus oldStatus = dataRecords[_dataHash].status;
+        require(oldStatus != DataStatus.Deleted, "Data is deleted");
         require(oldStatus != _newStatus, "Status unchanged");
+        require(
+            !(restrictedByOperator[_dataHash] && _newStatus == DataStatus.Active),
+            "Restricted by operator"
+        );
 
         dataRecords[_dataHash].status = _newStatus;
+        restrictedByOperator[_dataHash] = false;
         emit DataStatusChanged(_dataHash, oldStatus, _newStatus);
     }
 
@@ -458,7 +553,7 @@ contract DataProvenance {
         return result;
     }
 
-    /// @notice Check if address has accessed data
+    /// @notice Check if address has recorded an access to data (self-declared, see recordAccess)
     /// @param _dataHash Hash of data
     /// @param _accessor Address to check
     /// @return bool True if accessed
@@ -540,6 +635,7 @@ contract DataProvenance {
     }
 
     /// @notice Record access to multiple data items in a single transaction
+    /// @dev Self-declared, like recordAccess
     /// @param _dataHashes Array of data hashes to record access for
     function batchRecordAccess(bytes32[] memory _dataHashes) public {
         require(_dataHashes.length > 0, "Empty data hashes array");
