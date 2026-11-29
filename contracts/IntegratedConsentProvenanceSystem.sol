@@ -50,7 +50,8 @@ contract IntegratedConsentProvenanceSystem {
     event ConsentRevokedWithDataRestriction(
         address indexed user,
         uint256 consentIndex,
-        uint256 restrictedDataCount
+        uint256 restrictedDataCount,
+        uint256 unrestrictedDataCount
     );
 
     /// @notice Constructor with validation
@@ -281,33 +282,65 @@ contract IntegratedConsentProvenanceSystem {
     ///      Data invalidation must be handled separately by the data owner.
 
     /// @notice Restrict data associated with a purpose after consent revocation
-    /// @dev Call this after revoking consent to restrict associated data
+    /// @dev Call this after revoking consent. Walks the caller's whole list; for a long list use
+    ///      restrictDataForPurposePaged. See that function for what is counted.
     /// @param _consentPurpose The purpose whose data should be restricted
     function restrictDataForPurpose(string memory _consentPurpose) public {
+        restrictDataForPurposePaged(_consentPurpose, 0, userRegisteredData[msg.sender].length);
+    }
+
+    /// @notice Restrict the caller's records under a purpose, one page of its list at a time
+    /// @dev Only Active records under the purpose are considered. Each is restricted if this
+    ///      contract owns it in the registry and counted as restricted; otherwise (for example a
+    ///      delegated registration, owned by the user) it stays Active and is counted as
+    ///      unrestricted. Records already Restricted or Deleted are left as they are and not counted.
+    /// @param _consentPurpose The purpose whose data should be restricted
+    /// @param _offset First index in the caller's list (getUserRegisteredData)
+    /// @param _limit Maximum number of list entries to visit
+    function restrictDataForPurposePaged(string memory _consentPurpose, uint256 _offset, uint256 _limit) public {
         // Verify user doesn't have valid consent anymore (they revoked it)
         require(
             !consentContract.getConsentStatus(msg.sender, _consentPurpose),
             "Consent still valid"
         );
 
-        // Use userRegisteredData which tracks data registered through this contract
-        bytes32[] memory userDataHashes = userRegisteredData[msg.sender];
+        bytes32[] storage userDataHashes = userRegisteredData[msg.sender];
+        uint256 end = userDataHashes.length;
+        if (_offset < end && _limit < end - _offset) {
+            end = _offset + _limit;
+        }
+        bytes32 purposeHash = keccak256(bytes(_consentPurpose));
         uint256 restrictedCount = 0;
+        uint256 unrestrictedCount = 0;
 
-        for (uint256 i = 0; i < userDataHashes.length; i++) {
+        for (uint256 i = _offset; i < end; i++) {
             bytes32 dataHash = userDataHashes[i];
-            // Check if this data was registered under the revoked consent purpose
-            if (keccak256(bytes(dataConsentPurpose[dataHash])) == keccak256(bytes(_consentPurpose))) {
-                // This contract is the owner in DataProvenance, so setDataStatus will work
-                try provenanceContract.setDataStatus(dataHash, DataProvenance.DataStatus.Restricted) {
-                    restrictedCount++;
-                } catch {
-                    // Data status might already be restricted or deleted, skip
-                }
+            if (keccak256(bytes(dataConsentPurpose[dataHash])) != purposeHash) {
+                continue;
+            }
+            (, address owner, , , , DataProvenance.DataStatus status) = provenanceContract.dataRecords(dataHash);
+            if (status != DataProvenance.DataStatus.Active) {
+                continue;
+            }
+            if (owner != address(this)) {
+                unrestrictedCount++;
+                continue;
+            }
+            try provenanceContract.setDataStatus(dataHash, DataProvenance.DataStatus.Restricted) {
+                restrictedCount++;
+            } catch {
+                unrestrictedCount++;
             }
         }
 
-        emit ConsentRevokedWithDataRestriction(msg.sender, 0, restrictedCount);
+        emit ConsentRevokedWithDataRestriction(msg.sender, 0, restrictedCount, unrestrictedCount);
+    }
+
+    /// @notice Get the number of data hashes the user registered through this contract
+    /// @param _user User address
+    /// @return uint256 Length of getUserRegisteredData(_user)
+    function getUserRegisteredDataCount(address _user) public view returns (uint256) {
+        return userRegisteredData[_user].length;
     }
 
     /// @notice Get user's registered data hashes through this contract

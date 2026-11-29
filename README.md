@@ -374,6 +374,8 @@ function dataRegistrant(bytes32 _dataHash) public view returns (address);
 
 // Restrict data after consent revocation
 function restrictDataForPurpose(string memory _consentPurpose) public;
+function restrictDataForPurposePaged(string memory _consentPurpose, uint256 _offset, uint256 _limit) public;
+function getUserRegisteredDataCount(address _user) public view returns (uint256);
 ```
 
 What the coordinator does today:
@@ -381,7 +383,7 @@ What the coordinator does today:
 - The registrant can take registry ownership of its record: `proposeOwnershipToRegistrant(dataHash)` makes the coordinator propose the registrant in `DataProvenance` (Active records only), and the registrant then calls `acceptDataOwnershipTransfer(dataHash)` there. After that the coordinator can no longer transform, merge or restrict the record.
 - `transformDataWithConsent` and `mergeDataWithConsent` accept only the registrant of every source record, and only while that registrant has consent both for the purpose it names and for the purpose stored with each source record. The new record is registered to the caller under the named purpose.
 - `accessDataWithConsent` and `isDataAccessAllowed` answer from the record's registrant, the record's registry status and the registrant's consent for the purpose stored with the record. The caller's own consent does not count: the answer is `true` for any caller while the registrant consents and the record is Active, and `false` for a record that was not registered through the coordinator. `accessDataWithConsent` also refuses a purpose other than the stored one. Its `DataAccessedWithConsent` event names the real caller; the registry's accessor list records the coordinator's address, as for any self-declared access.
-- `restrictDataForPurpose` can restrict only records the coordinator owns in the registry. Records registered with `registerDataForWithConsent` are owned by the actual owner, and records already Restricted or Deleted cannot be changed; the call skips these without reporting them, and its event counts only the records it restricted.
+- `restrictDataForPurpose` can restrict only records the coordinator owns in the registry. It looks at the caller's Active records under the purpose: each one the coordinator owns is restricted; each one it does not own (a record registered with `registerDataForWithConsent` is owned by the actual owner, and a record whose registrant took ownership is owned by the registrant) stays Active. The event `ConsentRevokedWithDataRestriction` reports both numbers (`restrictedDataCount`, `unrestrictedDataCount`); a record left Active is never counted as restricted, and the user must restrict it directly in `DataProvenance`. Records already Restricted or Deleted are left as they are and counted in neither number. `restrictDataForPurposePaged(purpose, offset, limit)` does the same for one page of `getUserRegisteredData(user)` (length: `getUserRegisteredDataCount(user)`), with counts for that page, so a long list can be covered over several calls.
 
 ### DataAccessControl
 
