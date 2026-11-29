@@ -27,12 +27,14 @@ contract DataDeletion {
         provenanceContract = DataProvenance(_provenanceContract);
     }
 
+    /// @notice Record a deletion proof and mark the registry record Deleted in the same call
+    /// @dev Needs OPERATOR_ROLE in the registry. A record the registry already shows as Deleted
+    ///      gets its proof without a second status change.
     function requestDeletion(bytes32 _dataHash, string memory _reason) external {
         require(!isDeleted[_dataHash], "Already deleted");
 
         DataProvenance.DataRecord memory record = provenanceContract.getDataRecord(_dataHash);
         require(record.owner == msg.sender, "Not the data owner");
-        require(record.status != DataProvenance.DataStatus.Deleted, "Data already marked deleted");
 
         bytes32 proofHash = keccak256(abi.encodePacked(
             _dataHash,
@@ -52,6 +54,10 @@ contract DataDeletion {
 
         isDeleted[_dataHash] = true;
         userDeletionRequests[msg.sender].push(_dataHash);
+
+        if (record.status != DataProvenance.DataStatus.Deleted) {
+            provenanceContract.operatorSetDataStatus(_dataHash, DataProvenance.DataStatus.Deleted);
+        }
 
         emit DeletionRequested(_dataHash, msg.sender, _reason);
         emit DeletionCompleted(_dataHash, msg.sender, proofHash);
