@@ -46,6 +46,8 @@ async function main() {
   const DataDeletionFactory = await ethers.getContractFactory("DataDeletion");
   const dataDeletion = await DataDeletionFactory.deploy(await dataProvenance.getAddress());
   await dataDeletion.waitForDeployment();
+  // Completing a deletion marks the registry record Deleted, which needs the registry's operator role.
+  await dataProvenance.grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
   console.log("\nContracts deployed:");
   console.log(`  DataProvenance: ${await dataProvenance.getAddress()}`);
@@ -125,16 +127,12 @@ async function main() {
   const deletionProofs: { type: string; proofHash: string }[] = [];
 
   for (const item of forDeletion) {
-    // First request formal deletion with proof. requestDeletion does not
-    // change the status in DataProvenance, and it refuses a record that is
-    // already marked Deleted there, so it has to come first.
+    // Request formal deletion with proof. requestDeletion records the proof
+    // and marks the record Deleted in DataProvenance in the same call.
     await dataDeletion.connect(customer).requestDeletion(
       item.hash,
       `Account closure - Customer request (GDPR Article 17)`
     );
-
-    // Then mark as deleted in provenance
-    await dataProvenance.connect(customer).setDataStatus(item.hash, 2); // 2 = Deleted
 
     // Get the deletion proof
     const [, proof] = await dataDeletion.verifyDeletion(item.hash);

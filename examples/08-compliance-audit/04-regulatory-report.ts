@@ -55,6 +55,8 @@ async function main() {
   const DeletionFactory = await ethers.getContractFactory("DataDeletion");
   const dataDeletion = await DeletionFactory.deploy(await dataProvenance.getAddress());
   await dataDeletion.waitForDeployment();
+  // Completing a deletion marks the registry record Deleted, which needs the registry's operator role.
+  await dataProvenance.grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
   // Authorize DPO
   await auditLog.setAuthorizedRecorder(dpo.address, true);

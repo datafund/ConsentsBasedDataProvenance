@@ -48,6 +48,8 @@ async function main() {
   const DataDeletionFactory = await ethers.getContractFactory("DataDeletion");
   const dataDeletion = await DataDeletionFactory.deploy(await dataProvenance.getAddress());
   await dataDeletion.waitForDeployment();
+  // Completing a deletion marks the registry record Deleted, which needs the registry's operator role.
+  await dataProvenance.grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
   console.log("\nContracts deployed:");
   console.log(`  DataProvenance: ${await dataProvenance.getAddress()}`);
@@ -104,13 +106,11 @@ async function main() {
   const imagingRecord = records[2];
 
   // Request formal deletion with proof. requestDeletion records the proof in
-  // DataDeletion only; it does not change the record's status in
-  // DataProvenance, so the patient marks the record Deleted there separately.
+  // DataDeletion and marks the record Deleted in DataProvenance in the same call.
   await dataDeletion.connect(patient).requestDeletion(
     imagingHash,
     "Patient request - GDPR Article 17 Right to Erasure"
   );
-  await dataProvenance.connect(patient).setDataStatus(imagingHash, 2); // 2 = Deleted
 
   console.log(`    ✓ Deletion requested for: ${imagingRecord.desc}`);
   console.log(`      Reason: GDPR Article 17 Right to Erasure`);
@@ -150,7 +150,6 @@ async function main() {
     prescriptionHash,
     "Patient request - no longer needed"
   );
-  await dataProvenance.connect(patient).setDataStatus(prescriptionHash, 2); // 2 = Deleted
 
   console.log("    ✓ Prescription data deleted");
 

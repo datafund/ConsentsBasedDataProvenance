@@ -75,6 +75,8 @@ export async function deployAllContracts(): Promise<DeployedContracts> {
     await dataProvenance.getAddress()
   );
   await dataDeletion.waitForDeployment();
+  // Completing a deletion marks the registry record Deleted, which needs the registry's operator role.
+  await dataProvenance.grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
   const PurposeRegistryFactory = await ethers.getContractFactory("PurposeRegistry");
   const purposeRegistry = await PurposeRegistryFactory.deploy();
