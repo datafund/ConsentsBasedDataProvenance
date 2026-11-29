@@ -174,11 +174,14 @@ contract IntegratedConsentProvenanceSystem {
     }
 
     /// @notice Access data with consent verification
+    /// @dev Checks the registrant's consent for the purpose stored with the record, not the caller's.
+    ///      The registry's accessor list records this contract; the event names the real caller.
     /// @param _dataHash Hash of data to access
-    /// @param _consentPurpose Purpose that must have valid consent
+    /// @param _consentPurpose Must be the purpose stored with the record
     function accessDataWithConsent(bytes32 _dataHash, string memory _consentPurpose) public {
         require(
-            consentContract.getConsentStatus(msg.sender, _consentPurpose),
+            keccak256(bytes(_consentPurpose)) == keccak256(bytes(dataConsentPurpose[_dataHash])) &&
+                isDataAccessAllowed(msg.sender, _dataHash),
             "No valid consent for this purpose"
         );
 
@@ -321,15 +324,22 @@ contract IntegratedConsentProvenanceSystem {
         return dataConsentPurpose[_dataHash];
     }
 
-    /// @notice Check if data access is allowed (has valid consent)
-    /// @param _user User address
+    /// @notice Check if consent-checked access to data is allowed
+    /// @dev The answer comes from the record's registrant, its registry status (Active) and the
+    ///      registrant's consent for the stored purpose; the caller's own consent does not count.
+    /// @param _user Caller asking for access (does not change the answer)
     /// @param _dataHash Data hash
     /// @return bool True if access allowed
     function isDataAccessAllowed(address _user, bytes32 _dataHash) public view returns (bool) {
-        string memory purpose = dataConsentPurpose[_dataHash];
-        if (bytes(purpose).length == 0) {
+        _user;
+        address registrant = dataRegistrant[_dataHash];
+        if (registrant == address(0)) {
             return false;
         }
-        return consentContract.getConsentStatus(_user, purpose);
+        (, , , , , DataProvenance.DataStatus status) = provenanceContract.dataRecords(_dataHash);
+        if (status != DataProvenance.DataStatus.Active) {
+            return false;
+        }
+        return consentContract.getConsentStatus(registrant, dataConsentPurpose[_dataHash]);
     }
 }

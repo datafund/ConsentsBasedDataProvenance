@@ -70,7 +70,7 @@ The system consists of interconnected smart contracts organized in layers:
 | `ConsentReceipt` | Basic consent tracking with EIP-712 meta-transactions |
 | `KantaraConsentReceipt` | Full Kantara Initiative-compliant consent receipts |
 | `DataProvenance` | Data ownership, transformation, and access tracking with RBAC |
-| `IntegratedConsentProvenanceSystem` | Coordinator that checks the caller's consent before the data operations it performs (calls made directly to `DataProvenance` are not consent-checked) |
+| `IntegratedConsentProvenanceSystem` | Coordinator that checks consent before the data operations it performs: the caller's for registration, the registrant's for access, transformation and merge (calls made directly to `DataProvenance` are not consent-checked) |
 
 ### Supporting Contracts
 
@@ -319,7 +319,7 @@ function batchRecordAccess(bytes32[] memory _dataHashes) public;
 
 ### IntegratedConsentProvenanceSystem
 
-Checks the caller's consent in `ConsentReceipt` before each data operation it performs. It does not guard `DataProvenance`: calls made directly to the registry are not consent-checked.
+Checks consent in `ConsentReceipt` before each data operation it performs: the caller's (or the actual owner's) consent for a registration, and the registrant's consent for the record's stored purpose for access, transformation and merge. It does not guard `DataProvenance`: calls made directly to the registry are not consent-checked.
 
 ```solidity
 // Consent-verified operations
@@ -380,7 +380,7 @@ What the coordinator does today:
 - A record registered with `registerDataWithConsent`, `transformDataWithConsent`, or `mergeDataWithConsent` is owned in `DataProvenance` by the coordinator, not by the user. The coordinator records the registrant of each hash (`dataRegistrant`; for `registerDataForWithConsent`, the actual owner). While the coordinator owns the record, the user cannot transfer it, set its status, grant access to it through `DataAccessControl`, or request its deletion through `DataDeletion`.
 - The registrant can take registry ownership of its record: `proposeOwnershipToRegistrant(dataHash)` makes the coordinator propose the registrant in `DataProvenance` (Active records only), and the registrant then calls `acceptDataOwnershipTransfer(dataHash)` there. After that the coordinator can no longer transform, merge or restrict the record.
 - `transformDataWithConsent` and `mergeDataWithConsent` accept only the registrant of every source record, and only while that registrant has consent both for the purpose it names and for the purpose stored with each source record. The new record is registered to the caller under the named purpose.
-- `accessDataWithConsent` and `isDataAccessAllowed` check the consent of the caller (or of the address passed in), not the consent of the user who registered the record. `isDataAccessAllowed` does not check the record's registry status. `accessDataWithConsent` reverts for a record that is not Active.
+- `accessDataWithConsent` and `isDataAccessAllowed` answer from the record's registrant, the record's registry status and the registrant's consent for the purpose stored with the record. The caller's own consent does not count: the answer is `true` for any caller while the registrant consents and the record is Active, and `false` for a record that was not registered through the coordinator. `accessDataWithConsent` also refuses a purpose other than the stored one. Its `DataAccessedWithConsent` event names the real caller; the registry's accessor list records the coordinator's address, as for any self-declared access.
 - `restrictDataForPurpose` can restrict only records the coordinator owns in the registry. Records registered with `registerDataForWithConsent` are owned by the actual owner, and records already Restricted or Deleted cannot be changed; the call skips these without reporting them, and its event counts only the records it restricted.
 
 ### DataAccessControl

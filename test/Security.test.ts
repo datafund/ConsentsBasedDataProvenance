@@ -1000,7 +1000,8 @@ describe("Security Tests", function () {
           "analytics"
         );
 
-        // Attacker has no consent
+        // The registrant revokes; the attacker has no consent of its own either
+        await consentReceipt.connect(victim).revokeConsent(0);
         await expect(
           integratedSystem.connect(attacker).accessDataWithConsent(dataHash, "analytics")
         ).to.be.revertedWith("No valid consent for this purpose");
