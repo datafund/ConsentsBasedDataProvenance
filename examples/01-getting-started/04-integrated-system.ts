@@ -118,9 +118,11 @@ async function main() {
   const accessAllowed = await integratedSystem.isDataAccessAllowed(user.address, dataHash);
   console.log(`    User access allowed: ${accessAllowed ? "YES ✓" : "NO"}`);
 
-  // Processor doesn't have consent
+  // The answer comes from the registrant's consent for the record's stored purpose
+  // and the record's status, not from the asking address: the processor gets the
+  // same answer as the user, although it gave no consent of its own.
   const processorAccessAllowed = await integratedSystem.isDataAccessAllowed(processor.address, dataHash);
-  console.log(`    Processor access allowed: ${processorAccessAllowed ? "YES" : "NO ✗ (no consent)"}`);
+  console.log(`    Processor access allowed: ${processorAccessAllowed ? "YES (user's consent for the stored purpose)" : "NO ✗ (user's consent not valid)"}`);
 
   // Step 6: User adds more data under different consent
   console.log("\n>>> Step 6: Register data under different consent purpose");

@@ -137,9 +137,8 @@ async function main() {
   // Step 5: Researcher accesses anonymized data
   console.log("\n>>> Step 5: Researcher accesses anonymized data");
 
-  // Researcher needs to have consent (simulating institutional access)
-  await consentReceipt.connect(researcher)["giveConsent(string)"](RESEARCH);
-
+  // The access is answered from the patient's (the registrant's) consent for the
+  // record's stored purpose; the researcher's own consent does not decide it.
   await integratedSystem.connect(researcher).accessDataWithConsent(
     anonymizedDataHash,
     RESEARCH
@@ -170,7 +169,8 @@ async function main() {
   // Step 7: Attempt further research access (should fail)
   console.log("\n>>> Step 7: Verify research access is blocked");
 
-  // Data analyst tries to access
+  // Data analyst tries to access; its own consent does not help, because the
+  // answer comes from the patient's consent, which the patient revoked.
   await consentReceipt.connect(dataAnalyst)["giveConsent(string)"](RESEARCH);
 
   try {
@@ -182,8 +182,6 @@ async function main() {
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     if (errorMessage.includes("No valid consent")) {
-      // Note: This actually checks the accessor's consent, not the patient's
-      // In a real system, you'd have additional checks
       console.log("    Data analyst has consent but patient revoked theirs");
     }
   }

@@ -197,9 +197,8 @@ async function main() {
   // Step 7: Bank analyst accesses credit score
   console.log("\n>>> Step 7: Bank analyst reviews credit score");
 
-  // Analyst needs consent
-  await consentReceipt.connect(analyst)["giveConsent(string)"](CREDIT_CHECK);
-
+  // The access is answered from the customer's (the registrant's) consent for the
+  // score's stored purpose; the analyst's own consent does not decide it.
   await integratedSystem.connect(analyst).accessDataWithConsent(
     creditScoreHash,
     CREDIT_CHECK
