@@ -176,8 +176,9 @@ function giveConsentBySig(
     uint8 _v, bytes32 _r, bytes32 _s
 ) public;
 
-// Revoke consent
+// Revoke consent (one entry, or every live entry for a purpose)
 function revokeConsent(uint256 _index) public;
+function revokeConsentForPurpose(string memory _purpose) public;
 
 // Check consent status
 function getConsentStatus(address _user, string memory _purpose) public view returns (bool);
@@ -187,7 +188,7 @@ function batchGiveConsent(string[] memory _purposes, uint256[] memory _expiryTim
 function batchRevokeConsent(uint256[] memory _indices) public;
 ```
 
-`revokeConsent` revokes one consent entry. If the user gave consent for the same purpose more than once, `getConsentStatus` stays `true` while any other entry for that purpose is live. Revoking consent does not invalidate a signed consent that has not been submitted yet: a relayer can still submit it with `giveConsentBySig` until its deadline.
+`revokeConsent` revokes one consent entry. If the user gave consent for the same purpose more than once, `getConsentStatus` stays `true` while any other entry for that purpose is live; `revokeConsentForPurpose` revokes every live entry of the caller for one purpose in one call. Every revocation (`revokeConsent`, `batchRevokeConsent`, `revokeConsentForPurpose`) advances the user's signature nonce, so a signed consent handed out earlier and not yet submitted can no longer be submitted with `giveConsentBySig`. A new signature made with the current nonce (`getNonce`) after the revocation works.
 
 ### KantaraConsentReceipt
 
