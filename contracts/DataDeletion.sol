@@ -29,7 +29,8 @@ contract DataDeletion {
 
     /// @notice Record a deletion proof and mark the registry record Deleted in the same call
     /// @dev Needs OPERATOR_ROLE in the registry. A record the registry already shows as Deleted
-    ///      gets its proof without a second status change.
+    ///      gets its proof without a second status change. Nothing is erased: the proof records
+    ///      the owner's request and its time, not that any copy of the data was removed.
     function requestDeletion(bytes32 _dataHash, string memory _reason) external {
         require(!isDeleted[_dataHash], "Already deleted");
 

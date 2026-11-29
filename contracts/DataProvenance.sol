@@ -208,6 +208,8 @@ contract DataProvenance {
     }
 
     /// @notice Register new data
+    /// @dev A data hash and a storage reference belong to whoever registers them first.
+    ///      Registration is not proof of authorship.
     /// @param _dataHash The hash of the data
     /// @param _dataType The type/category of data
     function registerData(bytes32 _dataHash, string memory _dataType) public {
@@ -215,6 +217,8 @@ contract DataProvenance {
     }
 
     /// @notice Register new data with a storage reference
+    /// @dev A data hash and a storage reference belong to whoever registers them first.
+    ///      Registration is not proof of authorship.
     /// @param _dataHash The hash of the data
     /// @param _dataType The type/category of data
     /// @param _storageRef Reference to where the data is stored (e.g. Swarm hash)
@@ -263,6 +267,7 @@ contract DataProvenance {
     }
 
     /// @notice Internal registration logic shared by all registerData variants
+    /// @dev First come, first served: no check that the registrant created the data or stores it.
     function _registerData(
         bytes32 _dataHash,
         string memory _dataType,
@@ -303,6 +308,8 @@ contract DataProvenance {
     }
 
     /// @notice Set storage reference for an existing data record (set-once, immutable after)
+    /// @dev A storage reference belongs to whichever record claims it first; this is not proof
+    ///      that the owner stores the data there.
     /// @param _dataHash Hash of the data record
     /// @param _storageRef Reference to where the data is stored (e.g. Swarm hash)
     function setStorageRef(bytes32 _dataHash, bytes32 _storageRef) public {
@@ -413,6 +420,9 @@ contract DataProvenance {
     }
 
     /// @notice Record access to data
+    /// @dev Self-declared: any address can record an access to any Active record. The stored
+    ///      accessor list is capped at MAX_ACCESSORS (1,000) per record and is not evidence of
+    ///      who accessed the data.
     /// @param _dataHash Hash of data being accessed
     function recordAccess(bytes32 _dataHash) public {
         require(dataRecords[_dataHash].owner != address(0), "Data does not exist");
@@ -543,7 +553,7 @@ contract DataProvenance {
         return result;
     }
 
-    /// @notice Check if address has accessed data
+    /// @notice Check if address has recorded an access to data (self-declared, see recordAccess)
     /// @param _dataHash Hash of data
     /// @param _accessor Address to check
     /// @return bool True if accessed
@@ -625,6 +635,7 @@ contract DataProvenance {
     }
 
     /// @notice Record access to multiple data items in a single transaction
+    /// @dev Self-declared, like recordAccess
     /// @param _dataHashes Array of data hashes to record access for
     function batchRecordAccess(bytes32[] memory _dataHashes) public {
         require(_dataHashes.length > 0, "Empty data hashes array");

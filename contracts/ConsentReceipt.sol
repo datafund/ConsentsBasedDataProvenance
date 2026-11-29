@@ -73,6 +73,8 @@ contract ConsentReceipt {
     }
 
     /// @notice Revoke consent by index
+    /// @dev Revokes this one entry only: another live entry for the same purpose keeps consent
+    ///      valid, and a signed consent not yet submitted stays usable until its deadline.
     /// @param _index The index of the consent to revoke
     function revokeConsent(uint256 _index) public {
         require(_index < userConsents[msg.sender].length, "Invalid consent index");

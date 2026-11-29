@@ -1,6 +1,6 @@
 # Consent-Based Data Provenance System
 
-A comprehensive Ethereum smart contract system for managing user consent and data provenance on-chain. The system provides GDPR-compliant consent tracking, Kantara Initiative-compliant consent receipts, and complete data lineage management.
+A comprehensive Ethereum smart contract system for managing user consent and data provenance on-chain. The system provides consent tracking, Kantara Initiative-compliant consent receipts, and complete data lineage management.
 
 > **Testnet deployment:** The DataProvenance contract is currently deployed on Base Sepolia (testnet). The other contracts in this repository (ConsentReceipt, Kantara, etc.) are available for local development but not yet deployed on a public network.
 ## Table of Contents
@@ -21,14 +21,14 @@ A comprehensive Ethereum smart contract system for managing user consent and dat
 
 - **Consent Management**: Give, revoke, and track user consent with expiration support
 - **Kantara-Compliant Receipts**: Full implementation of Kantara Initiative consent receipt specification with 30+ consent types and 70+ purpose categories
-- **Data Provenance**: Track data ownership, transformations, and access history using content hashes
+- **Data Provenance**: Track data ownership and transformations using content hashes, plus self-declared access records (see [What the contracts do not prove](#what-the-contracts-do-not-prove))
 - **EIP-712 Signatures**: Meta-transaction support for gasless consent operations
 - **Role-Based Access Control**: Admin, Operator, and Auditor roles with granular permissions
 - **Delegated Operations**: Authorize delegates to register data on behalf of users
-- **Audit Logging**: Immutable audit trail for all consent and data operations
+- **Audit Logging**: Append-only log that authorized recorders write to. No other contract in this repository writes to it, so it holds only the entries a recorder submits
 - **Batch Operations**: Gas-efficient batch processing for multiple operations
-- **Data Access Control**: Granular access levels (Read, Transform, Full) with time-limited grants
-- **Right to Deletion**: GDPR-compliant data deletion with cryptographic proofs
+- **Data Access Control**: Granular access levels (Read, Transform, Full) with time-limited grants. A grant counts only while the record is Active and the account that made the grant still owns it
+- **Deletion Records**: The owner requests deletion and gets an on-chain proof record; the same call marks the registry record Deleted, which is final. The contracts erase nothing: the proof records the request and its time, not that any copy of the data was removed
 - **Purpose Registry**: Standardized purpose definitions aligned with GDPR legal bases
 
 ## Architecture
@@ -70,7 +70,7 @@ The system consists of interconnected smart contracts organized in layers:
 | `ConsentReceipt` | Basic consent tracking with EIP-712 meta-transactions |
 | `KantaraConsentReceipt` | Full Kantara Initiative-compliant consent receipts |
 | `DataProvenance` | Data ownership, transformation, and access tracking with RBAC |
-| `IntegratedConsentProvenanceSystem` | Coordinator enforcing consent before data operations |
+| `IntegratedConsentProvenanceSystem` | Coordinator that checks the caller's consent before the data operations it performs (calls made directly to `DataProvenance` are not consent-checked) |
 
 ### Supporting Contracts
 
@@ -78,8 +78,8 @@ The system consists of interconnected smart contracts organized in layers:
 |----------|---------|
 | `DataAccessControl` | Granular access level management (Read/Transform/Full) |
 | `ConsentProxy` | Purpose-scoped delegation with time limits |
-| `ConsentAuditLog` | Immutable audit trail for compliance |
-| `DataDeletion` | GDPR right-to-erasure with deletion proofs |
+| `ConsentAuditLog` | Append-only audit log written by authorized recorders (no other contract writes to it) |
+| `DataDeletion` | Deletion requests with on-chain proof records; marks the registry record Deleted |
 | `PurposeRegistry` | Standardized purpose definitions |
 
 ## Prerequisites
@@ -187,6 +187,8 @@ function batchGiveConsent(string[] memory _purposes, uint256[] memory _expiryTim
 function batchRevokeConsent(uint256[] memory _indices) public;
 ```
 
+`revokeConsent` revokes one consent entry. If the user gave consent for the same purpose more than once, `getConsentStatus` stays `true` while any other entry for that purpose is live. Revoking consent does not invalidate a signed consent that has not been submitted yet: a relayer can still submit it with `giveConsentBySig` until its deadline.
+
 ### KantaraConsentReceipt
 
 Full Kantara Initiative specification with 30 consent types and 70+ purpose categories.
@@ -231,7 +233,7 @@ function revokeConsent(bytes32 _receiptId) public;
 Data lineage tracking with RBAC, delegated ownership, and bidirectional lineage traversal.
 
 ```solidity
-// Register data
+// Register data (first come, first served; registration is not proof of authorship)
 function registerData(bytes32 _dataHash, string memory _dataType) public;
 function registerData(bytes32 _dataHash, string memory _dataType, bytes32 _storageRef) public;
 function registerDataFor(bytes32 _dataHash, string memory _dataType, address _actualOwner) public;
@@ -263,20 +265,33 @@ function getTransformationLinks(bytes32 _dataHash) public view returns (Transfor
 function getChildHashes(bytes32 _dataHash) public view returns (bytes32[] memory);                     // Forward: parent → children (hashes only)
 function getTransformationParents(bytes32 _dataHash) public view returns (bytes32[] memory);           // Reverse: child → parents
 
-// Record data access
+// Record data access (self-declared: any address can call it for any Active record)
 function recordAccess(bytes32 _dataHash) public;
 
-// Ownership management
-function transferDataOwnership(bytes32 _dataHash, address _newOwner) public;
-function setDataStatus(bytes32 _dataHash, DataStatus _newStatus) public;
+// Ownership transfer, two steps: the owner proposes, the proposed owner accepts.
+// Only an Active record can be proposed or accepted.
+function proposeDataOwnershipTransfer(bytes32 _dataHash, address _newOwner) public; // Owner; replaces an earlier proposal
+function cancelDataOwnershipTransfer(bytes32 _dataHash) public;                     // Owner
+function acceptDataOwnershipTransfer(bytes32 _dataHash) public;                     // Proposed owner
+function pendingDataOwner(bytes32 _dataHash) public view returns (address);
+
+// Status
+function setDataStatus(bytes32 _dataHash, DataStatus _newStatus) public; // Owner
+function restrictedByOperator(bytes32 _dataHash) public view returns (bool);
 
 // Delegation
 function setDelegate(address _delegate, bool _authorized) public;
 
 // RBAC
-function grantRole(bytes32 role, address account) public; // Admin only
-function revokeRole(bytes32 role, address account) public; // Admin only
+function grantRole(bytes32 role, address account) public;   // Admin only
+function revokeRole(bytes32 role, address account) public;  // Admin only; the last admin cannot be revoked
+function renounceRole(bytes32 role) public;                 // The last admin cannot renounce
 function operatorSetDataStatus(bytes32 _dataHash, DataStatus _newStatus) public; // Operator role
+
+// contractAdmin hand-over, two steps
+function proposeAdmin(address newAdmin) public; // contractAdmin only; the zero address cancels
+function acceptAdmin() public;                  // Proposed admin; the previous contractAdmin loses the admin role
+function pendingAdmin() public view returns (address);
 
 // Batch operations
 function batchRegisterData(bytes32[] memory _dataHashes, string[] memory _dataTypes) public;
@@ -293,18 +308,18 @@ function batchRecordAccess(bytes32[] memory _dataHashes) public;
 | Reverse (child → parents) | `getTransformationParents(hash)` | `bytes32[]` — 1 element for transforms, N for merges, empty for roots |
 
 **Data Statuses:**
-- `Active`: Normal operational state
-- `Restricted`: Limited access (e.g., after consent revocation)
-- `Deleted`: Marked for deletion
+- `Active`: Normal operational state. Only an Active record can be accessed, transformed, merged, transferred, or given a new access grant.
+- `Restricted`: Not Active. A restriction an operator set can be lifted only by an operator; a restriction the owner set, the owner can lift.
+- `Deleted`: Final. No status change leaves it, for the owner or an operator. A Deleted record cannot be transformed, merged, transferred, accessed, or given a storage reference. The data itself is not erased anywhere.
 
 **Roles:**
-- `ADMIN_ROLE`: Can grant/revoke roles
-- `OPERATOR_ROLE`: Can change data status for compliance
+- `ADMIN_ROLE`: Can grant/revoke roles. The last holder cannot renounce it or be revoked, and `contractAdmin` always names a current holder
+- `OPERATOR_ROLE`: Can change data status for compliance (never out of Deleted). The `ConsentSystemV3` Ignition module grants it to `DataDeletion`, which uses it only to mark a record Deleted
 - `AUDITOR_ROLE`: Read-only access for auditing
 
 ### IntegratedConsentProvenanceSystem
 
-Enforces consent verification before all data operations.
+Checks the caller's consent in `ConsentReceipt` before each data operation it performs. It does not guard `DataProvenance`: calls made directly to the registry are not consent-checked.
 
 ```solidity
 // Consent-verified operations
@@ -356,6 +371,34 @@ function mergeDataWithConsent(
 // Restrict data after consent revocation
 function restrictDataForPurpose(string memory _consentPurpose) public;
 ```
+
+What the coordinator does today:
+- A record registered with `registerDataWithConsent`, `transformDataWithConsent`, or `mergeDataWithConsent` is owned in `DataProvenance` by the coordinator, not by the user. The user cannot transfer it, set its status, grant access to it through `DataAccessControl`, or request its deletion through `DataDeletion`.
+- `transformDataWithConsent` and `mergeDataWithConsent` check only that the caller has consent for the purpose the caller names. They do not check who registered the source records, so any caller with any consent can transform or merge any record the coordinator owns.
+- `accessDataWithConsent` and `isDataAccessAllowed` check the consent of the caller (or of the address passed in), not the consent of the user who registered the record. `isDataAccessAllowed` does not check the record's registry status. `accessDataWithConsent` reverts for a record that is not Active.
+- `restrictDataForPurpose` can restrict only records the coordinator owns in the registry. Records registered with `registerDataForWithConsent` are owned by the actual owner, and records already Restricted or Deleted cannot be changed; the call skips these without reporting them, and its event counts only the records it restricted.
+
+### DataAccessControl
+
+```solidity
+function grantAccess(bytes32 _dataHash, address _grantee, AccessLevel _level, uint256 _validUntil, bytes32 _consentReceiptId) external; // Owner, Active record only
+function revokeAccess(bytes32 _dataHash, address _grantee) external;                           // Owner
+function changeAccessLevel(bytes32 _dataHash, address _grantee, AccessLevel _newLevel) external; // Owner
+function checkAccess(bytes32 _dataHash, address _accessor, AccessLevel _requiredLevel) external view returns (bool);
+function isAccessValid(bytes32 _dataHash, address _accessor) external view returns (bool);
+```
+
+Each grant records its `grantor`. `checkAccess` and `isAccessValid` return `true` only while the grant is active and unexpired, the registry record exists and is Active, and the grantor still owns the record. After an ownership transfer, grants the former owner made stop counting; the new owner makes its own. The consent receipt id stored with a grant is not checked against any consent contract.
+
+### DataDeletion
+
+```solidity
+function requestDeletion(bytes32 _dataHash, string memory _reason) external; // Registry owner, once per record
+function verifyDeletion(bytes32 _dataHash) external view returns (bool deleted, DeletionProof memory proof);
+function isDataAccessible(bytes32 _dataHash) external view returns (bool);
+```
+
+`requestDeletion` records a proof and marks the registry record Deleted in the same call. It also works for a record the registry already shows as Deleted, so either order ends with both contracts agreeing. `DataDeletion` needs `OPERATOR_ROLE` in `DataProvenance` for this; the `ConsentSystemV3` Ignition module grants it. The proof hash is derived from the record hash, the requester, the block time, and the previous block hash. It records the request; it does not show that any copy of the data was erased.
 
 ## Usage Examples
 
@@ -689,6 +732,12 @@ The security test suite (`test/Security.test.ts`) includes 91 tests covering:
 2. **Gas Costs**: Large batch operations may exceed block gas limits.
 3. **Immutability**: Once registered, data hashes cannot be modified (by design).
 
+### What the contracts do not prove
+
+- **Registration is first come, first served.** A data hash and a storage reference belong to whoever registers them first. Registration is not proof of authorship, and a storage reference on a record is not proof that its owner stores the data there.
+- **Access records are self-declared.** Any address can call `recordAccess` for any Active record. The stored accessor list is capped at 1,000 addresses per record, so strangers can fill it and every new accessor is refused from then on. The list and the `DataAccessed` events are not evidence of who accessed the data.
+- **Deletion is a record, not an erasure.** `DataDeletion` and the Deleted status record that the owner asked for deletion. Neither removes data stored off-chain, and the on-chain history of the record stays readable.
+
 ## API Reference
 
 ### Events
@@ -708,7 +757,11 @@ event DataTransformed(bytes32 indexed originalDataHash, bytes32 indexed newDataH
 event DataMerged(bytes32 indexed newDataHash, bytes32[] sourceDataHashes, string transformation);
 event DataAccessed(bytes32 indexed dataHash, address indexed accessor);
 event DataStatusChanged(bytes32 indexed dataHash, DataStatus oldStatus, DataStatus newStatus);
+event DataOwnershipTransferProposed(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
+event DataOwnershipTransferCancelled(bytes32 indexed dataHash, address indexed owner, address indexed proposedOwner);
 event DataOwnershipTransferred(bytes32 indexed dataHash, address indexed previousOwner, address indexed newOwner);
+event AdminTransferProposed(address indexed currentAdmin, address indexed proposedAdmin);
+event AdminTransferred(address indexed previousAdmin, address indexed newAdmin);
 event DelegateAuthorized(address indexed owner, address indexed delegate, bool authorized);
 event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender);
 event RoleRevoked(bytes32 indexed role, address indexed account, address indexed sender);
@@ -736,7 +789,13 @@ event ConsentUpdated(bytes32 indexed receiptId, address indexed dataSubject);
 | `Data type cannot be empty` | DataProvenance | Empty data type string |
 | `Data already registered` | DataProvenance | Hash already exists |
 | `Not the owner` | DataProvenance | Caller is not data owner |
-| `Data is not active` | DataProvenance | Data status is Restricted or Deleted |
+| `Data is not active` | DataProvenance, DataAccessControl | Data status is Restricted or Deleted |
+| `Data is deleted` | DataProvenance | Deleted is final; the record's status or storage reference cannot change |
+| `Restricted by operator` | DataProvenance | Only an operator can lift a restriction an operator set |
+| `Not the proposed owner` | DataProvenance | Caller is not the pending owner of the record |
+| `Cannot remove last admin` | DataProvenance | The last admin cannot renounce or be revoked |
+| `Hand over contractAdmin first` | DataProvenance | `contractAdmin` keeps the admin role until `acceptAdmin` |
+| `Already deleted` | DataDeletion | A deletion proof already exists for this record |
 | `Max transformations reached` | DataProvenance | 100 transformation limit hit |
 | `Max accessors reached` | DataProvenance | 1000 accessor limit hit |
 | `Storage ref already mapped` | DataProvenance | Storage reference already linked to another data hash |
@@ -780,6 +839,8 @@ npm run deploy:ignition:baseSepolia
 Ignition deploys all 9 contracts in dependency order:
 - **Batch 1**: ConsentReceipt, DataProvenance, KantaraConsentReceipt, ConsentAuditLog, ConsentProxy, PurposeRegistry
 - **Batch 2**: DataAccessControl, DataDeletion, IntegratedConsentProvenanceSystem
+
+`DataDeletion` needs `OPERATOR_ROLE` in `DataProvenance` to mark records Deleted. The `ConsentSystemV3` module grants it after deployment. The `npm run deploy:ignition:*` scripts deploy the older `ConsentSystem` module, which does not; in such a deployment, an admin must call `grantRole(OPERATOR_ROLE, <DataDeletion address>)` on `DataProvenance`, or every `requestDeletion` reverts.
 
 Deployed addresses are saved to `ignition/deployments/chain-<chainId>/deployed_addresses.json` and a human-readable summary is auto-generated at [`deployments.md`](deployments.md).
 
