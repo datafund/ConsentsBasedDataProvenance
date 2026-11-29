@@ -21,40 +21,7 @@
  */
 
 import { ethers } from "hardhat";
-
-// Purpose enum values matching the contract
-const Purpose = {
-  IdentityVerification: 12,      // Security and Safety
-  RegulatoryCompliance: 74,      // Miscellaneous
-  CreditScoring: 60,             // Financial Management
-  DirectMarketing: 17,           // Marketing and Communications
-  FraudPrevention: 11,           // Security and Safety
-  AccountManagement: 3           // Core Business Functions
-};
-
-// ConsentType enum values
-const ConsentType = {
-  ExplicitAffirmative: 4,
-  InformedExplicit: 6,
-  DigitalConsent: 10,
-  DoubleOptIn: 11
-};
-
-const PurposeNames: { [key: number]: string } = {
-  3: "AccountManagement",
-  11: "FraudPrevention",
-  12: "IdentityVerification",
-  17: "DirectMarketing",
-  60: "CreditScoring",
-  74: "RegulatoryCompliance"
-};
-
-const ConsentTypeNames: { [key: number]: string } = {
-  4: "ExplicitAffirmative",
-  6: "InformedExplicit",
-  10: "DigitalConsent",
-  11: "DoubleOptIn"
-};
+import { Purpose, ConsentType, PurposeNames, ConsentTypeNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));

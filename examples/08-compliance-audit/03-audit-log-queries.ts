@@ -23,6 +23,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -52,27 +53,6 @@ async function main() {
   await auditLog.setAuthorizedRecorder(employee1.address, true);
   await auditLog.setAuthorizedRecorder(employee2.address, true);
   console.log("    ✓ Employees authorized as recorders");
-
-  // Audit action types
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    ConsentExpired: 2,
-    DataRegistered: 3,
-    DataAccessed: 4,
-    DataTransformed: 5, // values of ConsentAuditLog.AuditAction
-    DataRestricted: 6,
-    DataDeleted: 7,
-    OwnershipTransferred: 8,
-    AccessGranted: 9,
-    AccessRevoked: 10
-  };
-
-  const ActionNames = [
-    "ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataTransformed", "DataRestricted", "DataDeleted",
-    "OwnershipTransferred", "AccessGranted", "AccessRevoked"
-  ];
 
   // Subject IDs (hashed identifiers)
   const subjectIds = {

@@ -23,6 +23,7 @@
  */
 
 import { ethers } from "hardhat";
+import { Purpose, ConsentType, AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -63,27 +64,6 @@ async function main() {
   // Get current time
   const block = await ethers.provider.getBlock("latest");
   const currentTime = block!.timestamp;
-
-  const Purpose = {
-    ServiceProvision: 0,
-    Analytics: 3,
-    DirectMarketing: 17,
-    Profiling: 29,
-    ThirdPartySharing: 40
-  };
-
-  const ConsentType = {
-    InformedExplicit: 6,
-    WithdrawableAnytime: 11
-  };
-
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    DataRegistered: 3,
-    DataAccessed: 4,
-    DataDeleted: 7 // value of ConsentAuditLog.AuditAction.DataDeleted
-  };
 
   // === GENERATE SAMPLE DATA ===
   console.log("\n>>> Generating sample compliance data...");
@@ -126,9 +106,9 @@ async function main() {
       const marketingTx = await consentContract.connect(user).giveConsent(
         dpo.address,
         // One purpose list per receipt; the third argument is PI category hashes.
-        [Purpose.DirectMarketing, Purpose.Analytics],
+        [Purpose.DirectMarketing, Purpose.PerformanceAnalytics],
         [],
-        ConsentType.WithdrawableAnytime,
+        ConsentType.DynamicConsent,
         currentTime + sixMonths,
         true,
         "https://company.com/marketing"
@@ -255,10 +235,6 @@ async function main() {
     const entry = await auditLog.getAuditEntry(i);
     auditCounts[Number(entry.action)] = (auditCounts[Number(entry.action)] || 0) + 1;
   }
-
-  const ActionNames = ["ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataTransformed", "DataRestricted", "DataDeleted",
-    "OwnershipTransferred", "AccessGranted", "AccessRevoked"];
 
   console.log(`    Total audit entries: ${totalAudits}`);
   for (const [action, count] of Object.entries(auditCounts)) {

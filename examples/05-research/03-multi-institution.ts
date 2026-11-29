@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -73,13 +74,6 @@ async function main() {
   // Define purposes
   const MULTI_SITE_STUDY = "multi_site_clinical_trial";
   const DATA_SHARING = "cross_institution_sharing";
-
-  // AuditAction enum
-  const AuditAction = {
-    ConsentGiven: 0,
-    DataRegistered: 3,
-    DataAccessed: 4
-  };
 
   // === SCENARIO ===
 

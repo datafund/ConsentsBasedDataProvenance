@@ -22,35 +22,7 @@
  */
 
 import { ethers } from "hardhat";
-
-// AuditAction enum values matching the contract
-const AuditAction = {
-  ConsentGiven: 0,
-  ConsentRevoked: 1,
-  ConsentExpired: 2,
-  DataRegistered: 3,
-  DataAccessed: 4,
-  DataTransformed: 5,
-  DataRestricted: 6,
-  DataDeleted: 7,
-  OwnershipTransferred: 8,
-  AccessGranted: 9,
-  AccessRevoked: 10
-};
-
-const ActionNames = [
-  "ConsentGiven",
-  "ConsentRevoked",
-  "ConsentExpired",
-  "DataRegistered",
-  "DataAccessed",
-  "DataTransformed",
-  "DataRestricted",
-  "DataDeleted",
-  "OwnershipTransferred",
-  "AccessGranted",
-  "AccessRevoked"
-];
+import { AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));

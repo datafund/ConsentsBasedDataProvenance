@@ -23,6 +23,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -55,20 +56,6 @@ async function main() {
   await auditLog.setAuthorizedRecorder(employee.address, true);
   await auditLog.setAuthorizedRecorder(maliciousActor.address, true);
   await auditLog.setAuthorizedRecorder(securityTeam.address, true);
-
-  // Audit actions (values of ConsentAuditLog.AuditAction)
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    DataRegistered: 3,
-    DataAccessed: 4,
-    DataTransformed: 5,
-    DataDeleted: 7
-  };
-
-  const ActionNames = ["ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataTransformed", "DataRestricted", "DataDeleted",
-    "OwnershipTransferred", "AccessGranted", "AccessRevoked"];
 
   // ConsentAuditLog has no export action. An export is recorded as a
   // DataAccessed entry whose metadata says "export": true.
