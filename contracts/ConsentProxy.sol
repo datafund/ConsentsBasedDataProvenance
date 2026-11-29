@@ -35,7 +35,8 @@ contract ConsentProxy {
             purposeHashes[i] = keccak256(bytes(_allowedPurposes[i]));
         }
 
-        if (!delegations[msg.sender][_delegate].isActive) {
+        // List the pair only on its first grant; a revoked delegation keeps its delegate field
+        if (delegations[msg.sender][_delegate].delegate == address(0)) {
             delegatorDelegates[msg.sender].push(_delegate);
             delegateDelegators[_delegate].push(msg.sender);
         }

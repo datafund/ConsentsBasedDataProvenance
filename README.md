@@ -25,7 +25,7 @@ A comprehensive Ethereum smart contract system for managing user consent and dat
 - **EIP-712 Signatures**: Meta-transaction support for gasless consent operations
 - **Role-Based Access Control**: Admin, Operator, and Auditor roles with granular permissions
 - **Delegated Operations**: Authorize delegates to register data on behalf of users
-- **Audit Logging**: Append-only log that authorized recorders write to. No other contract in this repository writes to it, so it holds only the entries a recorder submits
+- **Audit Logging**: Append-only log that authorized recorders write to. Each entry names the recorder that submitted it (`msg.sender`) as actor. No other contract in this repository writes to it, so it holds only the entries a recorder submits
 - **Batch Operations**: Gas-efficient batch processing for multiple operations
 - **Data Access Control**: Granular access levels (Read, Transform, Full) with time-limited grants. A grant counts only while the record is Active and the account that made the grant still owns it
 - **Deletion Records**: The owner requests deletion and gets an on-chain proof record; the same call marks the registry record Deleted, which is final. The contracts erase nothing: the proof records the request and its time, not that any copy of the data was removed
