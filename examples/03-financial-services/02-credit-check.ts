@@ -180,15 +180,17 @@ async function main() {
     })
   ));
 
-  // Credit bureau needs consent for its data handling
-  await integratedSystem.connect(creditBureau).transformDataWithConsent(
+  // The bureau computes the score off-chain. Only the registrant of the profile
+  // may record a transformation through the combined contract, and only while it
+  // consents to the profile's stored purpose, so the customer records the step.
+  await integratedSystem.connect(customer).transformDataWithConsent(
     creditDataHash,
     creditScoreHash,
     "credit_scoring_algorithm: profile → score",
     CREDIT_CHECK
   );
 
-  console.log("    ✓ Credit score generated");
+  console.log("    ✓ Credit score computed by the bureau, recorded by the customer (registrant)");
   console.log(`      Score Hash: ${creditScoreHash.slice(0, 20)}...`);
   console.log("      Transformation: credit_scoring_algorithm");
 
@@ -215,15 +217,17 @@ async function main() {
   console.log("    ─────────────────────────────────────────────────────");
   console.log("    ┌─ Customer Credit Profile");
   console.log(`    │   Hash: ${creditDataHash.slice(0, 20)}...`);
-  console.log(`    │   Owner: ${creditProfileRecord.owner.slice(0, 10)}... (Customer)`);
+  console.log(`    │   Owner: ${creditProfileRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`    │   Registrant: ${(await integratedSystem.dataRegistrant(creditDataHash)).slice(0, 10)}... (Customer)`);
   console.log(`    │   Accessors: ${creditProfileRecord.accessors.length}`);
   console.log("    │");
   console.log("    │   [TRANSFORMATION: credit_scoring_algorithm]");
-  console.log("    │   By: Credit Bureau");
+  console.log("    │   Computed by: Credit Bureau; recorded by: Customer");
   console.log("    │");
   console.log("    └─► Credit Score Report");
   console.log(`        Hash: ${creditScoreHash.slice(0, 20)}...`);
-  console.log(`        Owner: ${creditScoreRecord.owner.slice(0, 10)}... (Credit Bureau)`);
+  console.log(`        Owner: ${creditScoreRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`        Registrant: ${(await integratedSystem.dataRegistrant(creditScoreHash)).slice(0, 10)}... (Customer)`);
   console.log(`        Accessors: ${creditScoreRecord.accessors.length}`);
 
   // Step 9: Audit trail for compliance
