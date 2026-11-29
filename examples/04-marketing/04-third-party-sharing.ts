@@ -150,12 +150,12 @@ async function main() {
     const hasConsent = await consentReceipt.getConsentStatus(user.address, p.purpose);
 
     if (hasConsent) {
-      // Partner gives their consent for receiving data
-      await consentReceipt.connect(p.signer)["giveConsent(string)"](p.purpose);
-
+      // The sharing decision is the user's consent for this partner's purpose,
+      // checked above. The consent-checked access itself names the purpose
+      // stored with the record and is answered from the user's consent for it.
       await integratedSystem.connect(p.signer).accessDataWithConsent(
         userProfileHash,
-        p.purpose
+        "account_management"
       );
       console.log(`    ✓ ${p.name}: ACCESS GRANTED`);
     } else {

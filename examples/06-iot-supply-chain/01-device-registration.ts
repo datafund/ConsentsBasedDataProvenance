@@ -143,9 +143,9 @@ async function main() {
   // Step 4: Platform accesses data
   console.log("\n>>> Step 4: IoT Platform accesses device data");
 
-  // Platform needs consent
-  await consentReceipt.connect(iotPlatform)["giveConsent(string)"](DATA_COLLECTION);
-
+  // Consent-checked access names the purpose stored with the record and is
+  // answered from the device owner's (the registrant's) consent for it; the
+  // platform's own consent does not decide it.
   for (const hash of telemetryHashes) {
     await integratedSystem.connect(iotPlatform).accessDataWithConsent(
       hash,
@@ -162,11 +162,11 @@ async function main() {
   const hasAnalyticsConsent = await consentReceipt.getConsentStatus(deviceOwner.address, ANALYTICS);
 
   if (hasAnalyticsConsent) {
-    await consentReceipt.connect(analytics)["giveConsent(string)"](ANALYTICS);
-
+    // The analytics decision is the owner's analytics consent, checked above.
+    // The consent-checked access names the record's stored purpose.
     await integratedSystem.connect(analytics).accessDataWithConsent(
       telemetryHashes[0],
-      ANALYTICS
+      DATA_COLLECTION
     );
     console.log("    ✓ Analytics service accessed data (consent valid)");
   } else {
