@@ -61,13 +61,10 @@ async function main() {
   // Define purpose
   const TX_PROCESSING = "transaction_processing";
 
-  // All parties give consent for transaction processing
+  // The sender consents, which registering the transaction requires
   await consentReceipt.connect(sender)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(verifier)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(processor)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(settler)["giveConsent(string)"](TX_PROCESSING);
 
-  console.log("All parties have given consent for transaction processing.");
+  console.log("The sender has given consent for transaction processing.");
 
   // === SCENARIO ===
 
@@ -209,6 +206,8 @@ async function main() {
   console.log("    ┌─────────────────────────────────────────────────────────┐");
   console.log("    │                 TRANSACTION LIFECYCLE                    │");
   console.log("    └─────────────────────────────────────────────────────────┘");
+  console.log("    (Current holder: each record before the last was handed to the");
+  console.log("     party that recorded the next stage, so it is not the stage's author.)\n");
 
   for (let i = 0; i < dataHashes.length; i++) {
     const { stage, hash } = dataHashes[i];
@@ -221,7 +220,7 @@ async function main() {
     console.log(`    ┌─ Stage: ${stage}`);
     console.log(`    │  Hash: ${hash.slice(0, 30)}...`);
     console.log(`    │  Type: ${record.dataType}`);
-    console.log(`    │  Owner: ${record.owner.slice(0, 10)}...`);
+    console.log(`    │  Current holder: ${record.owner.slice(0, 10)}...`);
     console.log(`    │  Status: ${statusMap[Number(record.status)]}`);
 
     if (record.transformationLinks.length > 0) {
