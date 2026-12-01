@@ -2,7 +2,8 @@
 
 A comprehensive Ethereum smart contract system for managing user consent and data provenance on-chain. The system provides GDPR-compliant consent tracking, Kantara Initiative-compliant consent receipts, and complete data lineage management.
 
-> **Testnet deployment:** The DataProvenance contract is currently deployed on Base Sepolia (testnet). The other contracts in this repository (ConsentReceipt, Kantara, etc.) are available for local development but not yet deployed on a public network.
+> **Testnet deployment:** All nine contracts in this repository are deployed on Base Sepolia (testnet). The current DataProvenance deployment is v4. See [Contract Versions](#contract-versions) and [Deployed Contracts](#deployed-contracts).
+
 ## Table of Contents
 
 - [Features](#features)
@@ -291,6 +292,65 @@ function batchRecordAccess(bytes32[] memory _dataHashes) public;
 | Forward (parent → children) | `getChildHashes(hash)` | `bytes32[]` of child hashes |
 | Forward (with descriptions) | `getTransformationLinks(hash)` | `TransformationLink[]` (hash + description) |
 | Reverse (child → parents) | `getTransformationParents(hash)` | `bytes32[]` — 1 element for transforms, N for merges, empty for roots |
+
+#### Lineage Example
+
+This example records one transformation and one merge, then reads the lineage back. It calls the contract directly with ethers in Hardhat. Each call is sent by the data owner.
+
+```typescript
+import { ethers } from "hardhat";
+
+const dataProvenance = await ethers.getContractAt("DataProvenance", PROVENANCE_ADDRESS);
+const hash = (content: string) => ethers.keccak256(ethers.toUtf8Bytes(content));
+
+// 1. Register two source datasets. The caller becomes the owner of both.
+const rawA = hash("raw-a");
+const rawB = hash("raw-b");
+await dataProvenance["registerData(bytes32,string)"](rawA, "csv");
+await dataProvenance["registerData(bytes32,string)"](rawB, "csv");
+
+// 2. Record a transformation: one source, one new hash.
+// Do not register cleanA first. recordTransformation creates its record.
+const cleanA = hash("clean-a");
+await dataProvenance.recordTransformation(rawA, cleanA, "removed personal data");
+// Emits DataTransformed(rawA, cleanA, "removed personal data")
+
+// 3. Record a merge: 2 to 50 sources, one new hash.
+// Do not register merged first. recordMergeTransformation creates its record.
+const merged = hash("merged");
+await dataProvenance.recordMergeTransformation([cleanA, rawB], merged, "joined on customer ID", "csv");
+// Emits DataMerged(merged, [cleanA, rawB], "joined on customer ID")
+
+// 4. Read the lineage back.
+await dataProvenance.getTransformationParents(merged); // [cleanA, rawB]
+await dataProvenance.getTransformationParents(cleanA); // [rawA]
+await dataProvenance.getTransformationParents(rawA);   // [] (rawA is a root)
+await dataProvenance.getChildHashes(rawA);             // [cleanA]
+await dataProvenance.getChildHashes(rawB);             // [merged]
+await dataProvenance.getTransformationLinks(cleanA);   // [[merged, "joined on customer ID"]] (newDataHash, description)
+```
+
+Rules for `recordTransformation(bytes32 _originalDataHash, bytes32 _newDataHash, string _transformation)`:
+- The caller must own the original record, and the original record must be `Active`.
+- The new hash must not be registered yet.
+- The description must be 1 to 256 bytes.
+- The original record can have at most 100 transformation links (`MAX_TRANSFORMATIONS`).
+- The new record gets the caller as owner and the original record's data type.
+
+Rules for `recordMergeTransformation(bytes32[] _sourceDataHashes, bytes32 _newDataHash, string _transformation, string _newDataType)`:
+- The merge needs 2 to 50 sources (`MAX_MERGE_SOURCES`). Sources must not repeat or be zero.
+- The caller must own every source, and every source must be `Active`.
+- Each source can have at most 100 transformation links (`MAX_TRANSFORMATIONS`).
+- The new hash must not be registered yet.
+- The description must be 1 to 256 bytes. The data type must be 1 to 64 bytes.
+- Each source gets a link to the new hash with the same description.
+
+To use lineage from a client instead of the contract, see:
+- SDK: [swarm_provenance_SDK](https://github.com/datafund/swarm_provenance_SDK#blockchain-anchoring-chain) (`recordTransformation`, `mergeTransform`, `getProvenanceChain`)
+- CLI: [chain workflows](https://github.com/datafund/swarm_provenance_CLI/blob/main/docs/chain-workflows.md)
+- MCP server: [swarm_provenance_MCP tools](https://github.com/datafund/swarm_provenance_MCP#available-tools) (`record_transform`, `record_merge_transform`, `get_provenance_chain`) and [SKILLS.md](https://github.com/datafund/swarm_provenance_MCP/blob/main/SKILLS.md)
+
+Lineage functions differ between deployed versions. See [Lineage Support per Version](#lineage-support-per-version).
 
 **Data Statuses:**
 - `Active`: Normal operational state
@@ -796,9 +856,34 @@ npx hardhat verify --network chiado <CONTRACT_ADDRESS>
 npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
 ```
 
+### Contract Versions
+
+DataProvenance has four deployments on Base Sepolia (chain ID 84532). This README names them v1 to v4, in deployment order. The Ignition module names do not match the version names. Use this table to map them.
+
+| Version | DataProvenance address | Ignition module | Contracts in the deployment |
+|---------|------------------------|-----------------|-----------------------------|
+| v1 | `0x9a3c6F47B69211F05891CCb7aD33596290b9fE64` | `DataProvenance` (standalone module) | DataProvenance only |
+| v2 | `0xD4a724CD7f5C4458cD2d884C2af6f011aC3Af80a` | `ConsentSystem` | All 9 contracts |
+| v3 | `0xb309dDe00819668ac74075813108659d4332D2cC` | `ConsentSystemV2` | All 9 contracts |
+| v4 (current) | `0x3945aDfd5Df9ab2F5cB4Ca0eb3D4384CC3650322` | `ConsentSystemV3` | All 9 contracts |
+
+#### Lineage Support per Version
+
+| Function | Selector | v1 | v2 | v3 | v4 |
+|----------|----------|----|----|----|----|
+| `recordTransformation(bytes32,bytes32,string)` | `0x3f11027b` | Yes | Yes | Yes | Yes |
+| `recordMergeTransformation(bytes32[],bytes32,string,string)` | `0xac0d0c5d` | No | Yes | Yes | Yes |
+| `getTransformationParents(bytes32)` | `0x289b05c5` | No | Yes | Yes | Yes |
+| `getChildHashes(bytes32)` | `0x026ccee7` | No | Yes | Yes | Yes |
+| `getTransformationLinks(bytes32)` | `0x0f0248e7` | No | Yes | Yes | Yes |
+
+How this was checked: on 2026-12-01, the deployed bytecode of each address was read from Base Sepolia (`eth_getCode`) and searched for each function selector. A selector in the bytecode shows that the function exists. It does not show that the function behaves the same in every version.
+
+In v1, `recordTransformation` stores only the description string on the original record. It does not store the new hash on that record. v1 has no function that returns parents or children. v1 emits `DataTransformed(originalDataHash, newDataHash, transformation)` for each transformation. This is taken from the v1 source verified on [Blockscout](https://base-sepolia.blockscout.com/address/0x9a3c6F47B69211F05891CCb7aD33596290b9fE64#code).
+
 ### Deployed Contracts
 
-See [`deployments.md`](deployments.md) for the auto-generated reference. Summary:
+These are the v4 (current) addresses. See [`deployments.md`](deployments.md) for the auto-generated reference. Summary:
 
 | Network | Contract | Address | Explorer |
 |---------|----------|---------|----------|
@@ -821,7 +906,7 @@ See [`deployments.md`](deployments.md) for the auto-generated reference. Summary
 | Base Sepolia | IntegratedConsentProvenanceSystem (v3) | `0x4AC4bBB4E12C4450209C9b8C82a13428C2f21db5` | [Blockscout](https://base-sepolia.blockscout.com/address/0x4AC4bBB4E12C4450209C9b8C82a13428C2f21db5) | |
 | Base Sepolia | All contracts (v2) | See below | | Pre-storageRef |
 | Base Sepolia | DataProvenance (v2) | `0xD4a724CD7f5C4458cD2d884C2af6f011aC3Af80a` | [Blockscout](https://base-sepolia.blockscout.com/address/0xD4a724CD7f5C4458cD2d884C2af6f011aC3Af80a) | |
-| Base Sepolia | DataProvenance (v1) | `0x9a3c6F47B69211F05891CCb7aD33596290b9fE64` | [Blockscout](https://base-sepolia.blockscout.com/address/0x9a3c6F47B69211F05891CCb7aD33596290b9fE64#code) | Pre-TransformationLink struct, standalone deploy |
+| Base Sepolia | DataProvenance (v1) | `0x9a3c6F47B69211F05891CCb7aD33596290b9fE64` | [Blockscout](https://base-sepolia.blockscout.com/address/0x9a3c6F47B69211F05891CCb7aD33596290b9fE64#code) | Pre-TransformationLink struct, standalone `DataProvenance` Ignition module |
 
 ### ABIs
 

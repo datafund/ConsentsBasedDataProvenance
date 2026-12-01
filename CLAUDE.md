@@ -127,7 +127,7 @@ This auto-generates:
 
 **5. Update README.md**
 
-Update the "Deployed Contracts" table with the new V(N+1) addresses. Move the previous addresses to the "Previous Deployments (Superseded)" section. Only keep the key contracts (DataProvenance, IntegratedSystem) in the previous deployments list to avoid bloat.
+Update the "Deployed Contracts" table with the new addresses, and add a row to the "Contract Versions" table. Module numbers are not version numbers: module `ConsentSystemV<N>` deploys DataProvenance v<N+1> (for example, `ConsentSystemV3` deployed v4). Move the previous addresses to the "Previous Deployments (Superseded)" section. Only keep the key contracts (DataProvenance, IntegratedSystem) in the previous deployments list to avoid bloat.
 
 **6. Commit and push**
 ```bash
