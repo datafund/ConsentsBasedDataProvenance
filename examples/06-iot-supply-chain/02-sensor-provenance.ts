@@ -71,7 +71,7 @@ async function main() {
     })
   ));
 
-  await dataProvenance.connect(sensorOperator).registerData(
+  await dataProvenance.connect(sensorOperator)["registerData(bytes32,string)"](
     rawDataHash,
     "raw_sensor_readings"
   );
@@ -101,7 +101,13 @@ async function main() {
     })
   ));
 
-  await dataProvenance.connect(dataProcessor).transformData(
+  // recordTransformation only accepts the owner of the source record, so the
+  // sensor operator first hands the raw record over to the data processor.
+  // A transfer is two-step: the owner proposes, the new owner accepts.
+  await dataProvenance.connect(sensorOperator).proposeDataOwnershipTransfer(rawDataHash, dataProcessor.address);
+  await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(rawDataHash);
+
+  await dataProvenance.connect(dataProcessor).recordTransformation(
     rawDataHash,
     calibratedDataHash,
     `calibration_applied: offset=${calibrationOffset}°C, cert=CAL-2024-0042`
@@ -130,7 +136,11 @@ async function main() {
     })
   ));
 
-  await dataProvenance.connect(qualityControl).transformData(
+  // Hand the calibrated record to quality control, which records the next step.
+  await dataProvenance.connect(dataProcessor).proposeDataOwnershipTransfer(calibratedDataHash, qualityControl.address);
+  await dataProvenance.connect(qualityControl).acceptDataOwnershipTransfer(calibratedDataHash);
+
+  await dataProvenance.connect(qualityControl).recordTransformation(
     calibratedDataHash,
     validatedDataHash,
     "quality_validation: range_check, rate_of_change"
@@ -161,7 +171,11 @@ async function main() {
     JSON.stringify(aggregatedData)
   ));
 
-  await dataProvenance.connect(dataProcessor).transformData(
+  // Hand the validated record back to the data processor for aggregation.
+  await dataProvenance.connect(qualityControl).proposeDataOwnershipTransfer(validatedDataHash, dataProcessor.address);
+  await dataProvenance.connect(dataProcessor).acceptDataOwnershipTransfer(validatedDataHash);
+
+  await dataProvenance.connect(dataProcessor).recordTransformation(
     validatedDataHash,
     aggregatedDataHash,
     "time_window_aggregation: 5s window, mean/min/max"
@@ -195,7 +209,7 @@ async function main() {
     console.log(`    │  Hash: ${item.hash.slice(0, 30)}...`);
     console.log(`    │  Type: ${record.dataType}`);
     console.log(`    │  Owner: ${record.owner.slice(0, 10)}...`);
-    console.log(`    │  Status: ${statusMap[record.status]}`);
+    console.log(`    │  Status: ${statusMap[Number(record.status)]}`);
 
     if (record.transformationLinks.length > 0) {
       console.log(`    │  Transform: ${record.transformationLinks[0].description}`);

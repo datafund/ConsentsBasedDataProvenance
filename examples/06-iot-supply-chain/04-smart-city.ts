@@ -130,7 +130,7 @@ async function main() {
       })
     ));
 
-    await integratedSystem.connect(citizen).registerDataWithConsent(
+    await integratedSystem.connect(citizen)["registerDataWithConsent(bytes32,string,string)"](
       trafficDataHash,
       "traffic_data",
       CITY_SERVICES.TRAFFIC_MONITORING.key
@@ -143,8 +143,8 @@ async function main() {
   // Step 4: Traffic dept accesses aggregated data
   console.log("\n>>> Step 4: Traffic department accesses data");
 
-  await consentReceipt.connect(trafficDept)["giveConsent(string)"](CITY_SERVICES.TRAFFIC_MONITORING.key);
-
+  // The access is answered from the citizen's (the registrant's) consent for the
+  // record's stored purpose; the department's own consent does not decide it.
   const citizenData = await integratedSystem.getUserRegisteredData(citizen.address);
   if (citizenData.length > 0) {
     await integratedSystem.connect(trafficDept).accessDataWithConsent(

@@ -614,14 +614,17 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on ev
 
 1. `npm ci`
 2. `npx hardhat compile`
-3. `npx hardhat test`
+3. `npm run typecheck:examples`
+4. `npx hardhat test`
+
+Step 3 type-checks every script under `examples/` against the contract types that step 2 generates in `typechain-types/`. It fails when an example calls a function, reads a field or passes an argument the contracts do not have.
 
 The job needs no secrets or `.env` file. Because it starts from a fresh checkout, it fails if a file the tests need is missing from the repository, for example because `.gitignore` excludes it.
 
 To run the same checks locally before you open a pull request:
 
 ```bash
-npm ci && npx hardhat compile && npx hardhat test
+npm ci && npx hardhat compile && npm run typecheck:examples && npx hardhat test
 ```
 
 To reproduce the fresh-checkout condition, clone your branch into an empty directory and run the same command there.

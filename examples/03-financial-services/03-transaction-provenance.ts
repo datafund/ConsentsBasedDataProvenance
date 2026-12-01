@@ -61,13 +61,10 @@ async function main() {
   // Define purpose
   const TX_PROCESSING = "transaction_processing";
 
-  // All parties give consent for transaction processing
+  // The sender consents, which registering the transaction requires
   await consentReceipt.connect(sender)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(verifier)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(processor)["giveConsent(string)"](TX_PROCESSING);
-  await consentReceipt.connect(settler)["giveConsent(string)"](TX_PROCESSING);
 
-  console.log("All parties have given consent for transaction processing.");
+  console.log("The sender has given consent for transaction processing.");
 
   // === SCENARIO ===
 
@@ -90,7 +87,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(sender).registerDataWithConsent(
+  await integratedSystem.connect(sender)["registerDataWithConsent(bytes32,string,string)"](
     initiatedHash,
     "transaction_initiated",
     TX_PROCESSING
@@ -117,11 +114,20 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(verifier).transformDataWithConsent(
+  // Only the registrant may transform a record through the combined contract.
+  // For other parties to record the next stages, the sender first takes registry
+  // ownership of its record (the combined contract proposes, the sender accepts)
+  // and hands it to the verifier by the two-step transfer. From here on each
+  // stage is recorded on the registry directly, which does not check consent.
+  await integratedSystem.connect(sender).proposeOwnershipToRegistrant(initiatedHash);
+  await dataProvenance.connect(sender).acceptDataOwnershipTransfer(initiatedHash);
+  await dataProvenance.connect(sender).proposeDataOwnershipTransfer(initiatedHash, verifier.address);
+  await dataProvenance.connect(verifier).acceptDataOwnershipTransfer(initiatedHash);
+
+  await dataProvenance.connect(verifier).recordTransformation(
     initiatedHash,
     verifiedHash,
-    "compliance_verification: AML + sanctions screening",
-    TX_PROCESSING
+    "compliance_verification: AML + sanctions screening"
   );
 
   dataHashes.push({ stage: "VERIFIED", hash: verifiedHash });
@@ -145,11 +151,13 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(processor).transformDataWithConsent(
+  await dataProvenance.connect(verifier).proposeDataOwnershipTransfer(verifiedHash, processor.address);
+  await dataProvenance.connect(processor).acceptDataOwnershipTransfer(verifiedHash);
+
+  await dataProvenance.connect(processor).recordTransformation(
     verifiedHash,
     processedHash,
-    "payment_processing: fee calculation and deduction",
-    TX_PROCESSING
+    "payment_processing: fee calculation and deduction"
   );
 
   dataHashes.push({ stage: "PROCESSED", hash: processedHash });
@@ -173,11 +181,13 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(settler).transformDataWithConsent(
+  await dataProvenance.connect(processor).proposeDataOwnershipTransfer(processedHash, settler.address);
+  await dataProvenance.connect(settler).acceptDataOwnershipTransfer(processedHash);
+
+  await dataProvenance.connect(settler).recordTransformation(
     processedHash,
     settledHash,
-    "settlement_finalization: funds transferred to receiver",
-    TX_PROCESSING
+    "settlement_finalization: funds transferred to receiver"
   );
 
   dataHashes.push({ stage: "SETTLED", hash: settledHash });
@@ -196,6 +206,8 @@ async function main() {
   console.log("    ┌─────────────────────────────────────────────────────────┐");
   console.log("    │                 TRANSACTION LIFECYCLE                    │");
   console.log("    └─────────────────────────────────────────────────────────┘");
+  console.log("    (Current holder: each record before the last was handed to the");
+  console.log("     party that recorded the next stage, so it is not the stage's author.)\n");
 
   for (let i = 0; i < dataHashes.length; i++) {
     const { stage, hash } = dataHashes[i];
@@ -208,8 +220,8 @@ async function main() {
     console.log(`    ┌─ Stage: ${stage}`);
     console.log(`    │  Hash: ${hash.slice(0, 30)}...`);
     console.log(`    │  Type: ${record.dataType}`);
-    console.log(`    │  Owner: ${record.owner.slice(0, 10)}...`);
-    console.log(`    │  Status: ${statusMap[record.status]}`);
+    console.log(`    │  Current holder: ${record.owner.slice(0, 10)}...`);
+    console.log(`    │  Status: ${statusMap[Number(record.status)]}`);
 
     if (record.transformationLinks.length > 0) {
       console.log(`    │  Transformation: ${record.transformationLinks[0].description}`);
@@ -255,7 +267,7 @@ async function main() {
   console.log("    │  COMPLIANCE CHECK                                       │");
   console.log("    │  ✓ All transformations recorded                        │");
   console.log("    │  ✓ Complete chain from initiation to settlement        │");
-  console.log("    │  ✓ Each party identified and consented                 │");
+  console.log("    │  ✓ Initiation consent-checked; each stage by its owner │");
   console.log("    │  ✓ Timestamps immutably recorded                       │");
   console.log("    └─────────────────────────────────────────────────────────┘");
 
@@ -267,7 +279,7 @@ async function main() {
   console.log("  • Each transaction stage creates a provenance record");
   console.log("  • Transformations link stages together (parent → child)");
   console.log("  • Complete audit trail from initiation to settlement");
-  console.log("  • Each processor/verifier is recorded as data owner");
+  console.log("  • Each stage is handed over by two-step transfer and recorded by its owner");
   console.log("  • Supports SOX 404 and regulatory reporting requirements");
   console.log("  • Immutable blockchain timestamps for compliance");
   console.log();

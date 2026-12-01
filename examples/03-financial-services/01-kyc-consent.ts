@@ -21,40 +21,7 @@
  */
 
 import { ethers } from "hardhat";
-
-// Purpose enum values matching the contract
-const Purpose = {
-  IdentityVerification: 12,      // Security and Safety
-  RegulatoryCompliance: 74,      // Miscellaneous
-  CreditScoring: 60,             // Financial Management
-  DirectMarketing: 17,           // Marketing and Communications
-  FraudPrevention: 11,           // Security and Safety
-  AccountManagement: 3           // Core Business Functions
-};
-
-// ConsentType enum values
-const ConsentType = {
-  ExplicitAffirmative: 4,
-  InformedExplicit: 6,
-  DigitalConsent: 10,
-  DoubleOptIn: 11
-};
-
-const PurposeNames: { [key: number]: string } = {
-  3: "AccountManagement",
-  11: "FraudPrevention",
-  12: "IdentityVerification",
-  17: "DirectMarketing",
-  60: "CreditScoring",
-  74: "RegulatoryCompliance"
-};
-
-const ConsentTypeNames: { [key: number]: string } = {
-  4: "ExplicitAffirmative",
-  6: "InformedExplicit",
-  10: "DigitalConsent",
-  11: "DoubleOptIn"
-};
+import { Purpose, ConsentType, PurposeNames, ConsentTypeNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -121,7 +88,7 @@ async function main() {
   const kycEvent = kycReceipt?.logs.find(
     (log: any) => log.fragment?.name === "ConsentGiven"
   );
-  const kycReceiptId = kycEvent?.args?.[0];
+  const kycReceiptId = (kycEvent as any)?.args?.[0];
 
   console.log("    ✓ KYC Consent recorded");
   console.log(`      Receipt ID: ${kycReceiptId.slice(0, 20)}...`);
@@ -155,7 +122,7 @@ async function main() {
   const creditEvent = creditReceipt?.logs.find(
     (log: any) => log.fragment?.name === "ConsentGiven"
   );
-  const creditReceiptId = creditEvent?.args?.[0];
+  const creditReceiptId = (creditEvent as any)?.args?.[0];
 
   console.log("    ✓ Credit scoring consent recorded");
   console.log(`      Receipt ID: ${creditReceiptId.slice(0, 20)}...`);
@@ -183,7 +150,7 @@ async function main() {
   const marketingEvent = marketingReceipt?.logs.find(
     (log: any) => log.fragment?.name === "ConsentGiven"
   );
-  const marketingReceiptId = marketingEvent?.args?.[0];
+  const marketingReceiptId = (marketingEvent as any)?.args?.[0];
 
   console.log("    ✓ Marketing consent recorded (OPTIONAL)");
   console.log(`      Receipt ID: ${marketingReceiptId.slice(0, 20)}...`);
@@ -224,7 +191,7 @@ async function main() {
 
     console.log(`    [${i + 1}] Receipt: ${receiptIds[i].slice(0, 20)}...`);
     console.log(`        Data Controller: ${receipt.dataController.slice(0, 10)}... (Bank)`);
-    console.log(`        Consent Type: ${ConsentTypeNames[receipt.consentType]}`);
+    console.log(`        Consent Type: ${ConsentTypeNames[Number(receipt.consentType)]}`);
     console.log(`        Purposes: ${receipt.purposes.length}`);
     console.log(`        PI Categories: ${receipt.piCategories.length}`);
     console.log(`        Third-party OK: ${receipt.thirdPartyDisclosure}`);

@@ -86,7 +86,7 @@ async function main() {
   console.log("    ✓ Data collection consent given");
 
   // Register device data
-  await integratedSystem.connect(deviceOwner).registerDataWithConsent(
+  await integratedSystem.connect(deviceOwner)["registerDataWithConsent(bytes32,string,string)"](
     deviceRegistrationHash,
     "device_registration",
     DATA_COLLECTION
@@ -131,7 +131,7 @@ async function main() {
     ));
     telemetryHashes.push(hash);
 
-    await integratedSystem.connect(deviceOwner).registerDataWithConsent(
+    await integratedSystem.connect(deviceOwner)["registerDataWithConsent(bytes32,string,string)"](
       hash,
       "telemetry_data",
       DATA_COLLECTION
@@ -143,9 +143,9 @@ async function main() {
   // Step 4: Platform accesses data
   console.log("\n>>> Step 4: IoT Platform accesses device data");
 
-  // Platform needs consent
-  await consentReceipt.connect(iotPlatform)["giveConsent(string)"](DATA_COLLECTION);
-
+  // Consent-checked access names the purpose stored with the record and is
+  // answered from the device owner's (the registrant's) consent for it; the
+  // platform's own consent does not decide it.
   for (const hash of telemetryHashes) {
     await integratedSystem.connect(iotPlatform).accessDataWithConsent(
       hash,
@@ -162,11 +162,11 @@ async function main() {
   const hasAnalyticsConsent = await consentReceipt.getConsentStatus(deviceOwner.address, ANALYTICS);
 
   if (hasAnalyticsConsent) {
-    await consentReceipt.connect(analytics)["giveConsent(string)"](ANALYTICS);
-
+    // The analytics decision is the owner's analytics consent, checked above.
+    // The consent-checked access names the record's stored purpose.
     await integratedSystem.connect(analytics).accessDataWithConsent(
       telemetryHashes[0],
-      ANALYTICS
+      DATA_COLLECTION
     );
     console.log("    ✓ Analytics service accessed data (consent valid)");
   } else {
@@ -200,9 +200,13 @@ async function main() {
     }
   }
 
-  // Verify analytics can't access new data
+  // Revoking analytics consent stops the service at the application check in
+  // Step 5. The registry access is still answered from the owner's data
+  // collection consent, the purpose stored with the records.
   const canAccessAnalytics = await consentReceipt.getConsentStatus(deviceOwner.address, ANALYTICS);
   console.log(`    Analytics consent now: ${canAccessAnalytics ? "ACTIVE" : "REVOKED"}`);
+  console.log("    The analytics service now stops at the application check;");
+  console.log("    registry access is still answered from the data collection consent.");
 
   // === DEVICE REPORT ===
 

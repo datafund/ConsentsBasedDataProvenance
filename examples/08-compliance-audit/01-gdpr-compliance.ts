@@ -22,6 +22,7 @@
  */
 
 import { ethers } from "hardhat";
+import { Purpose, ConsentType, AuditAction } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -54,35 +55,14 @@ async function main() {
   const DeletionFactory = await ethers.getContractFactory("DataDeletion");
   const dataDeletion = await DeletionFactory.deploy(await dataProvenance.getAddress());
   await dataDeletion.waitForDeployment();
+  // Completing a deletion marks the registry record Deleted, which needs the registry's operator role.
+  await dataProvenance.grantRole(await dataProvenance.OPERATOR_ROLE(), await dataDeletion.getAddress());
 
   console.log(`\nContracts deployed for GDPR compliance demonstration`);
 
   // Get current time
   const block = await ethers.provider.getBlock("latest");
   const currentTime = block!.timestamp;
-
-  // GDPR-relevant purposes
-  const Purpose = {
-    ServiceProvision: 0,        // Art. 6(1)(b) - Contract performance
-    LegalObligation: 7,         // Art. 6(1)(c) - Legal obligation
-    LegitimateInterest: 8,      // Art. 6(1)(f) - Legitimate interest
-    DirectMarketing: 17,        // Art. 6(1)(a) - Consent required
-    Profiling: 29               // Art. 22 - Automated decision-making
-  };
-
-  const ConsentType = {
-    Explicit: 4,                // Required for sensitive data
-    InformedExplicit: 6,        // Best practice for all consent
-    WithdrawableAnytime: 11     // GDPR requirement
-  };
-
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    DataRegistered: 3,
-    DataAccessed: 4,
-    DataDeleted: 5
-  };
 
   // === SCENARIO ===
 
@@ -116,7 +96,7 @@ async function main() {
     controller.address,
     [Purpose.DirectMarketing],
     [],
-    ConsentType.WithdrawableAnytime, // GDPR: easy withdrawal
+    ConsentType.DynamicConsent, // GDPR: the subject can change or withdraw it
     expiry,
     true, // May share with partners
     "https://company.com/marketing-policy"
@@ -133,9 +113,9 @@ async function main() {
   // Profiling consent (requires explicit consent - Art. 22)
   const profilingConsentTx = await consentContract.connect(dataSubject).giveConsent(
     controller.address,
-    [Purpose.Profiling],
+    [Purpose.PredictiveModeling], // the contract's purpose for profiling
     [],
-    ConsentType.Explicit, // Art. 22 requires explicit consent
+    ConsentType.ExplicitAffirmative, // Art. 22 requires explicit consent
     expiry,
     false,
     "https://company.com/profiling-policy"
@@ -187,7 +167,7 @@ async function main() {
   };
 
   const dataHash = ethers.keccak256(ethers.toUtf8Bytes(JSON.stringify(personalData)));
-  await dataProvenance.connect(controller).registerData(dataHash, "personal_data");
+  await dataProvenance.connect(controller)["registerData(bytes32,string)"](dataHash, "personal_data");
 
   console.log(`    ✓ Personal data registered`);
   console.log(`      Hash: ${dataHash.slice(0, 20)}...`);

@@ -123,7 +123,7 @@ async function main() {
       })
     ));
 
-    await integratedSystem.connect(user).registerDataWithConsent(
+    await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
       interestsHash,
       "user_interests",
       INTEREST_TRACKING
@@ -137,16 +137,16 @@ async function main() {
   // Step 4: Ad platform accesses data for personalization
   console.log("\n>>> Step 4: Ad platform accesses data for personalization");
 
-  // Ad platform needs consent
-  await consentReceipt.connect(adPlatform)["giveConsent(string)"](AD_PERSONALIZATION);
-
   // Get user's registered data
   const userData = await integratedSystem.getUserRegisteredData(user.address);
 
   if (userData.length > 0) {
+    // Consent-checked access names the purpose stored with the record and is
+    // answered from the user's (the registrant's) consent for that purpose;
+    // the platform's own consent does not decide it.
     await integratedSystem.connect(adPlatform).accessDataWithConsent(
       userData[0],
-      AD_PERSONALIZATION
+      INTEREST_TRACKING
     );
     console.log("    ✓ Ad platform accessed user interests");
 

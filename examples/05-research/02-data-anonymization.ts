@@ -89,7 +89,7 @@ async function main() {
     JSON.stringify(participantData)
   ));
 
-  await integratedSystem.connect(participant).registerDataWithConsent(
+  await integratedSystem.connect(participant)["registerDataWithConsent(bytes32,string,string)"](
     identifiableHash,
     "identifiable_health_record",
     RESEARCH_DATA
@@ -118,11 +118,11 @@ async function main() {
     JSON.stringify(anonymizedData)
   ));
 
-  // Data manager needs consent
-  await consentReceipt.connect(dataManager)["giveConsent(string)"](ANONYMIZED_ANALYSIS);
-
-  // Record transformation
-  await integratedSystem.connect(dataManager).transformDataWithConsent(
+  // The data manager de-identifies the data off-chain. Only the registrant of the
+  // source record may record a transformation through the combined contract, and
+  // only while it consents to the source's stored purpose, so the participant
+  // records the step.
+  await integratedSystem.connect(participant).transformDataWithConsent(
     identifiableHash,
     anonymizedHash,
     "safe_harbor_deidentification: removed 18 HIPAA identifiers",
@@ -140,7 +140,7 @@ async function main() {
   console.log("      • Diagnosis (relevant to study)");
   console.log("      • Lab values (essential data)");
   console.log();
-  console.log(`    ✓ Anonymized data created`);
+  console.log(`    ✓ Anonymized data created by the data manager, recorded by the participant (registrant)`);
   console.log(`      Hash: ${anonymizedHash.slice(0, 20)}...`);
 
   // Step 4: View data lineage
@@ -157,8 +157,9 @@ async function main() {
   console.log("    ┌─── IDENTIFIABLE DATA ───────────────────────────────────┐");
   console.log(`    │  Hash: ${identifiableHash.slice(0, 40)}...  │`);
   console.log(`    │  Type: ${identifiableRecord.dataType}`);
-  console.log(`    │  Owner: ${identifiableRecord.owner.slice(0, 10)}... (Participant)`);
-  console.log(`    │  Status: ${statusMap[identifiableRecord.status]}`);
+  console.log(`    │  Owner: ${identifiableRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`    │  Registrant: ${(await integratedSystem.dataRegistrant(identifiableHash)).slice(0, 10)}... (Participant)`);
+  console.log(`    │  Status: ${statusMap[Number(identifiableRecord.status)]}`);
   console.log("    │  Contains PII: YES (HIPAA identifiers)");
   console.log("    └─────────────────────────────────────────────────────────┘");
   console.log("                              │");
@@ -169,16 +170,17 @@ async function main() {
   console.log("    ┌─── ANONYMIZED DATA ─────────────────────────────────────┐");
   console.log(`    │  Hash: ${anonymizedHash.slice(0, 40)}...  │`);
   console.log(`    │  Type: ${anonymizedRecord.dataType}`);
-  console.log(`    │  Owner: ${anonymizedRecord.owner.slice(0, 10)}... (Data Manager)`);
-  console.log(`    │  Status: ${statusMap[anonymizedRecord.status]}`);
+  console.log(`    │  Owner: ${anonymizedRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`    │  Registrant: ${(await integratedSystem.dataRegistrant(anonymizedHash)).slice(0, 10)}... (Participant)`);
+  console.log(`    │  Status: ${statusMap[Number(anonymizedRecord.status)]}`);
   console.log("    │  Contains PII: NO (de-identified)");
   console.log("    └─────────────────────────────────────────────────────────┘");
 
   // Step 5: Researcher accesses anonymized data
   console.log("\n>>> Step 5: Researcher accesses anonymized data for analysis");
 
-  await consentReceipt.connect(researcher)["giveConsent(string)"](ANONYMIZED_ANALYSIS);
-
+  // The access is answered from the participant's (the registrant's) consent for
+  // the record's stored purpose; the researcher's own consent does not decide it.
   await integratedSystem.connect(researcher).accessDataWithConsent(
     anonymizedHash,
     ANONYMIZED_ANALYSIS

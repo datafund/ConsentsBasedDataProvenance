@@ -64,7 +64,7 @@ async function main() {
   const dataHash = ethers.keccak256(ethers.toUtf8Bytes("user_profile_data"));
 
   try {
-    await integratedSystem.connect(user).registerDataWithConsent(
+    await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
       dataHash,
       "user_profile",
       "data_storage"
@@ -89,7 +89,7 @@ async function main() {
   // Step 3: Register data WITH consent
   console.log("\n>>> Step 3: Register data WITH consent");
 
-  const tx = await integratedSystem.connect(user).registerDataWithConsent(
+  const tx = await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     dataHash,
     "user_profile",
     "data_storage"
@@ -118,9 +118,11 @@ async function main() {
   const accessAllowed = await integratedSystem.isDataAccessAllowed(user.address, dataHash);
   console.log(`    User access allowed: ${accessAllowed ? "YES ✓" : "NO"}`);
 
-  // Processor doesn't have consent
+  // The answer comes from the registrant's consent for the record's stored purpose
+  // and the record's status, not from the asking address: the processor gets the
+  // same answer as the user, although it gave no consent of its own.
   const processorAccessAllowed = await integratedSystem.isDataAccessAllowed(processor.address, dataHash);
-  console.log(`    Processor access allowed: ${processorAccessAllowed ? "YES" : "NO ✗ (no consent)"}`);
+  console.log(`    Processor access allowed: ${processorAccessAllowed ? "YES (user's consent for the stored purpose)" : "NO ✗ (user's consent not valid)"}`);
 
   // Step 6: User adds more data under different consent
   console.log("\n>>> Step 6: Register data under different consent purpose");
@@ -130,7 +132,7 @@ async function main() {
   console.log("    ✓ Consent granted for 'analytics'");
 
   const analyticsDataHash = ethers.keccak256(ethers.toUtf8Bytes("user_analytics_data"));
-  await integratedSystem.connect(user).registerDataWithConsent(
+  await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     analyticsDataHash,
     "analytics_record",
     "analytics"

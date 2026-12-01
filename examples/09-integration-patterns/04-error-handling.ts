@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { ConsentReceipt } from "../../typechain-types";
 
 // === ERROR TYPES ===
 
@@ -133,6 +134,8 @@ interface RetryOptions {
   backoffMultiplier: number;
 }
 
+// Only wrap operations that are safe to repeat: reads, or waiting for a
+// transaction already sent. Re-running a send makes a second transaction.
 async function withRetry<T>(
   operation: () => Promise<T>,
   options: RetryOptions = {
@@ -181,12 +184,12 @@ interface OperationResult<T> {
   error?: ParsedError;
 }
 
-class GracefulConsentChecker {
-  private contract: any;
+export class GracefulConsentChecker {
+  private contract: ConsentReceipt;
   private cache: Map<string, { value: boolean; timestamp: number }>;
   private cacheTTL: number;
 
-  constructor(contract: any, cacheTTLMs: number = 60000) {
+  constructor(contract: ConsentReceipt, cacheTTLMs: number = 60000) {
     this.contract = contract;
     this.cache = new Map();
     this.cacheTTL = cacheTTLMs;
@@ -210,10 +213,10 @@ class GracefulConsentChecker {
     } catch (error) {
       const parsedError = parseContractError(error);
 
-      // Fall back to cache
+      // Fall back to a cached denial only. A cached grant may have been
+      // revoked since, so it never answers a failed read.
       const cached = this.cache.get(cacheKey);
-      if (cached && (Date.now() - cached.timestamp) < this.cacheTTL * 5) {
-        // Use stale cache (5x TTL) as fallback
+      if (cached && !cached.value && (Date.now() - cached.timestamp) < this.cacheTTL * 5) {
         return {
           success: true,
           data: cached.value,
@@ -230,6 +233,49 @@ class GracefulConsentChecker {
         error: parsedError
       };
     }
+  }
+}
+
+// === COMPLETE ERROR HANDLING FLOW ===
+
+export async function safeConsentOperation(
+  operation: () => Promise<any>,
+  operationName: string
+): Promise<{
+  success: boolean;
+  message: string;
+  transactionHash?: string;
+}> {
+  console.log(`\n    Executing: ${operationName}`);
+
+  // Send once. Only the wait for this transaction's receipt is retried:
+  // re-running the send would put a second, independent write on chain.
+  let tx;
+  try {
+    tx = await operation();
+  } catch (error) {
+    return { success: false, message: parseContractError(error).userMessage };
+  }
+
+  const result = await withRetry(
+    async () => {
+      const receipt = await tx.wait();
+      return receipt.hash;
+    },
+    { maxAttempts: 2, initialDelayMs: 500, maxDelayMs: 2000, backoffMultiplier: 2 }
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      message: `${operationName} completed successfully`,
+      transactionHash: result.result
+    };
+  } else {
+    return {
+      success: false,
+      message: result.lastError?.userMessage || "Operation failed"
+    };
   }
 }
 
@@ -294,13 +340,10 @@ async function main() {
   // === SCENARIO 2: Retry with Exponential Backoff ===
   console.log("\n>>> Scenario 2: Retry with Exponential Backoff");
 
-  // Successful operation with retry wrapper
+  // Successful operation with retry wrapper (a read, which is safe to repeat)
   console.log("\n    Testing successful operation with retry:");
   const successResult = await withRetry(
-    async () => {
-      await consentReceipt.connect(user)["giveConsent(string)"]("retry_test");
-      return true;
-    },
+    async () => consentReceipt.getConsentStatus(user.address, "test_purpose"),
     { maxAttempts: 3, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2 }
   );
 
@@ -365,39 +408,6 @@ async function main() {
   // === SCENARIO 5: Complete Error Handling Flow ===
   console.log("\n>>> Scenario 5: Complete Error Handling Flow");
 
-  async function safeConsentOperation(
-    operation: () => Promise<any>,
-    operationName: string
-  ): Promise<{
-    success: boolean;
-    message: string;
-    transactionHash?: string;
-  }> {
-    console.log(`\n    Executing: ${operationName}`);
-
-    const result = await withRetry(
-      async () => {
-        const tx = await operation();
-        const receipt = await tx.wait();
-        return receipt.hash;
-      },
-      { maxAttempts: 2, initialDelayMs: 500, maxDelayMs: 2000, backoffMultiplier: 2 }
-    );
-
-    if (result.success) {
-      return {
-        success: true,
-        message: `${operationName} completed successfully`,
-        transactionHash: result.result
-      };
-    } else {
-      return {
-        success: false,
-        message: result.lastError?.userMessage || "Operation failed"
-      };
-    }
-  }
-
   // Test the complete flow
   const grantResult = await safeConsentOperation(
     () => consentReceipt.connect(user)["giveConsent(string)"]("complete_flow_test"),
@@ -435,8 +445,8 @@ async function main() {
   console.log("    ├─────────────────────────────────────────────────────────┤");
   console.log("    │  GRACEFUL DEGRADATION                                   │");
   console.log("    │    • Try blockchain first                              │");
-  console.log("    │    • Fall back to cache on failure                     │");
-  console.log("    │    • Use stale cache with extended TTL                 │");
+  console.log("    │    • On failure, fall back to a cached denial only     │");
+  console.log("    │    • Never answer a failed read with a cached grant    │");
   console.log("    │    • Conservative fallback (deny access)               │");
   console.log("    ├─────────────────────────────────────────────────────────┤");
   console.log("    │  USER EXPERIENCE                                        │");
@@ -464,7 +474,9 @@ async function main() {
   console.log();
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

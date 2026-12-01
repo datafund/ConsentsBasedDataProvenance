@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -46,14 +47,6 @@ async function main() {
 
   console.log(`\nConsentAuditLog deployed at: ${await auditLog.getAddress()}`);
   console.log(`Admin (owner): ${admin.address.slice(0, 10)}...`);
-
-  // AuditAction enum
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    DataRegistered: 3,
-    DataAccessed: 4
-  };
 
   // === SCENARIO ===
 

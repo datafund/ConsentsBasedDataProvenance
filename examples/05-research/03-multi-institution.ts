@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -74,13 +75,6 @@ async function main() {
   const MULTI_SITE_STUDY = "multi_site_clinical_trial";
   const DATA_SHARING = "cross_institution_sharing";
 
-  // AuditAction enum
-  const AuditAction = {
-    ConsentGiven: 0,
-    DataRegistered: 3,
-    DataAccessed: 4
-  };
-
   // === SCENARIO ===
 
   // Step 1: Participant enrolls at Site A
@@ -116,7 +110,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(participant).registerDataWithConsent(
+  await integratedSystem.connect(participant)["registerDataWithConsent(bytes32,string,string)"](
     participantDataHash,
     "multi_site_participant_record",
     MULTI_SITE_STUDY
@@ -135,12 +129,12 @@ async function main() {
   // Step 3: Data shared with coordinating center
   console.log("\n>>> Step 3: Data shared with Coordinating Center");
 
-  // Coordinating center gives consent for data handling
-  await consentReceipt.connect(coordinatingCenter)["giveConsent(string)"](DATA_SHARING);
-
+  // Consent-checked access names the purpose stored with the record and is
+  // answered from the participant's (the registrant's) consent for that purpose;
+  // a site's consent to itself does not decide it.
   await integratedSystem.connect(coordinatingCenter).accessDataWithConsent(
     participantDataHash,
-    DATA_SHARING
+    MULTI_SITE_STUDY
   );
 
   await auditLog.connect(coordinatingCenter).recordAudit(
@@ -156,10 +150,9 @@ async function main() {
   console.log("\n>>> Step 4: Collaborating sites access shared data");
 
   // Site B
-  await consentReceipt.connect(siteB)["giveConsent(string)"](DATA_SHARING);
   await integratedSystem.connect(siteB).accessDataWithConsent(
     participantDataHash,
-    DATA_SHARING
+    MULTI_SITE_STUDY
   );
 
   await auditLog.connect(siteB).recordAudit(
@@ -172,10 +165,9 @@ async function main() {
   console.log("    ✓ Site B accessed data for comparative analysis");
 
   // Site C
-  await consentReceipt.connect(siteC)["giveConsent(string)"](DATA_SHARING);
   await integratedSystem.connect(siteC).accessDataWithConsent(
     participantDataHash,
-    DATA_SHARING
+    MULTI_SITE_STUDY
   );
 
   await auditLog.connect(siteC).recordAudit(

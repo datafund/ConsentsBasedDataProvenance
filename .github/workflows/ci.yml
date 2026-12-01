@@ -39,5 +39,8 @@ jobs:
       - name: Compile contracts
         run: npx hardhat compile
 
+      - name: Type-check the examples
+        run: npm run typecheck:examples
+
       - name: Run tests
         run: npx hardhat test

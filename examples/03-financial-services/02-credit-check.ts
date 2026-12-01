@@ -87,7 +87,7 @@ async function main() {
   ));
 
   // Register application data
-  await integratedSystem.connect(customer).registerDataWithConsent(
+  await integratedSystem.connect(customer)["registerDataWithConsent(bytes32,string,string)"](
     applicationHash,
     "loan_application",
     LOAN_APPLICATION
@@ -127,7 +127,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(customer).registerDataWithConsent(
+  await integratedSystem.connect(customer)["registerDataWithConsent(bytes32,string,string)"](
     creditDataHash,
     "credit_profile",
     CREDIT_CHECK
@@ -151,10 +151,8 @@ async function main() {
   console.log("\n>>> Step 5: Credit bureau accesses customer data");
   console.log("    Bureau queries data after consent verification.\n");
 
-  // Credit bureau gives its own consent (representing its data handling policy)
-  await consentReceipt.connect(creditBureau)["giveConsent(string)"](CREDIT_CHECK);
-
-  // Bureau accesses the credit data
+  // The access is answered from the customer's (the registrant's) consent for the
+  // profile's stored purpose; the bureau's own consent does not decide it.
   await integratedSystem.connect(creditBureau).accessDataWithConsent(
     creditDataHash,
     CREDIT_CHECK
@@ -180,24 +178,25 @@ async function main() {
     })
   ));
 
-  // Credit bureau needs consent for its data handling
-  await integratedSystem.connect(creditBureau).transformDataWithConsent(
+  // The bureau computes the score off-chain. Only the registrant of the profile
+  // may record a transformation through the combined contract, and only while it
+  // consents to the profile's stored purpose, so the customer records the step.
+  await integratedSystem.connect(customer).transformDataWithConsent(
     creditDataHash,
     creditScoreHash,
     "credit_scoring_algorithm: profile → score",
     CREDIT_CHECK
   );
 
-  console.log("    ✓ Credit score generated");
+  console.log("    ✓ Credit score computed by the bureau, recorded by the customer (registrant)");
   console.log(`      Score Hash: ${creditScoreHash.slice(0, 20)}...`);
   console.log("      Transformation: credit_scoring_algorithm");
 
   // Step 7: Bank analyst accesses credit score
   console.log("\n>>> Step 7: Bank analyst reviews credit score");
 
-  // Analyst needs consent
-  await consentReceipt.connect(analyst)["giveConsent(string)"](CREDIT_CHECK);
-
+  // The access is answered from the customer's (the registrant's) consent for the
+  // score's stored purpose; the analyst's own consent does not decide it.
   await integratedSystem.connect(analyst).accessDataWithConsent(
     creditScoreHash,
     CREDIT_CHECK
@@ -215,15 +214,17 @@ async function main() {
   console.log("    ─────────────────────────────────────────────────────");
   console.log("    ┌─ Customer Credit Profile");
   console.log(`    │   Hash: ${creditDataHash.slice(0, 20)}...`);
-  console.log(`    │   Owner: ${creditProfileRecord.owner.slice(0, 10)}... (Customer)`);
+  console.log(`    │   Owner: ${creditProfileRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`    │   Registrant: ${(await integratedSystem.dataRegistrant(creditDataHash)).slice(0, 10)}... (Customer)`);
   console.log(`    │   Accessors: ${creditProfileRecord.accessors.length}`);
   console.log("    │");
   console.log("    │   [TRANSFORMATION: credit_scoring_algorithm]");
-  console.log("    │   By: Credit Bureau");
+  console.log("    │   Computed by: Credit Bureau; recorded by: Customer");
   console.log("    │");
   console.log("    └─► Credit Score Report");
   console.log(`        Hash: ${creditScoreHash.slice(0, 20)}...`);
-  console.log(`        Owner: ${creditScoreRecord.owner.slice(0, 10)}... (Credit Bureau)`);
+  console.log(`        Owner: ${creditScoreRecord.owner.slice(0, 10)}... (combined consent contract)`);
+  console.log(`        Registrant: ${(await integratedSystem.dataRegistrant(creditScoreHash)).slice(0, 10)}... (Customer)`);
   console.log(`        Accessors: ${creditScoreRecord.accessors.length}`);
 
   // Step 9: Audit trail for compliance
