@@ -66,6 +66,7 @@ async function main() {
   const SHARE_ADVERTISING = "share_advertising_partner";
   const SHARE_DATA_BROKER = "share_data_broker";
   const DO_NOT_SELL = "do_not_sell_data";
+  const ACCOUNT_MANAGEMENT = "account_management";
 
   // Partner info
   const partners = [
@@ -122,7 +123,7 @@ async function main() {
   console.log("\n>>> Step 3: Company registers user profile data");
 
   // Give company consent for data registration
-  await consentReceipt.connect(user)["giveConsent(string)"]("account_management");
+  await consentReceipt.connect(user)["giveConsent(string)"](ACCOUNT_MANAGEMENT);
 
   const userProfileHash = ethers.keccak256(ethers.toUtf8Bytes(
     JSON.stringify({
@@ -137,7 +138,7 @@ async function main() {
   await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     userProfileHash,
     "user_profile",
-    "account_management"
+    ACCOUNT_MANAGEMENT
   );
 
   console.log(`    ✓ User profile registered`);
@@ -155,7 +156,7 @@ async function main() {
       // stored with the record and is answered from the user's consent for it.
       await integratedSystem.connect(p.signer).accessDataWithConsent(
         userProfileHash,
-        "account_management"
+        ACCOUNT_MANAGEMENT
       );
       console.log(`    ✓ ${p.name}: ACCESS GRANTED`);
     } else {
