@@ -4,18 +4,23 @@ pragma solidity 0.8.20;
 interface IKantaraConsentReceipt {
     struct ConsentReceipt {
         bytes32 receiptId;
+        uint256 timestamp;
         address dataSubject;
         address dataController;
         uint8[] purposes;
         bytes32[] piCategories;
         uint8 consentType;
-        uint256 timestamp;
         uint256 expiryTime;
         bool thirdPartyDisclosure;
         string policyUrl;
     }
 
-    event ConsentGiven(bytes32 indexed receiptId, address indexed dataSubject, address indexed dataController);
+    event ConsentGiven(
+        bytes32 indexed receiptId,
+        address indexed dataSubject,
+        address indexed dataController,
+        uint256 expiryTime
+    );
     event ConsentRevoked(bytes32 indexed receiptId, address indexed dataSubject);
 
     function giveConsent(
