@@ -29,10 +29,10 @@
  *                     v                   v                    v
  *            ┌──────────────┐   ┌──────────────────┐  ┌─────────────────┐
  *            │ Track access  │   │    Transform     │  │ Transfer owner  │
- *            │ recordAccess()│   │recordTransform() │  │transferOwner()  │
- *            │               │   │                  │  │                 │
+ *            │ recordAccess()│   │recordTransform() │  │ 1. propose...() │
+ *            │               │   │                  │  │ 2. accept...()  │
  *            │ who + when    │   │ original -> new  │  │ old -> new owner│
- *            │ (audit trail) │   │ (linked hashes)  │  │                 │
+ *            │ (audit trail) │   │ (linked hashes)  │  │ (new accepts)   │
  *            └──────────────┘   └────────┬─────────┘  └─────────────────┘
  *                                        │
  *                                        v
