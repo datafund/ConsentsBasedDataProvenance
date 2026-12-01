@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { ConsentReceipt } from "../../typechain-types";
 
 // === CONSENT SERVICE CLASS ===
 // This demonstrates a production-ready service abstraction
@@ -47,13 +48,13 @@ interface ServiceStats {
   errors: number;
 }
 
-class ConsentService {
-  private contract: any;
+export class ConsentService {
+  private contract: ConsentReceipt;
   private cache: Map<string, { status: ConsentStatus; expires: number }>;
   private cacheTTL: number;
   private stats: ServiceStats;
 
-  constructor(contract: any, cacheTTLMs: number = 60000) {
+  constructor(contract: ConsentReceipt, cacheTTLMs: number = 60000) {
     this.contract = contract;
     this.cache = new Map();
     this.cacheTTL = cacheTTLMs;
@@ -88,11 +89,14 @@ class ConsentService {
         cached: false
       };
 
-      // Update cache
-      this.cache.set(cacheKey, {
-        status,
-        expires: Date.now() + this.cacheTTL
-      });
+      // Cache denials only. A grant is always read from the chain, so a
+      // revocation is seen at once, however it was sent.
+      if (!isValid) {
+        this.cache.set(cacheKey, {
+          status,
+          expires: Date.now() + this.cacheTTL
+        });
+      }
 
       return status;
     } catch (error) {
@@ -112,7 +116,7 @@ class ConsentService {
 
       let tx;
       if (expirySeconds) {
-        const block = await this.contract.runner.provider.getBlock("latest");
+        const block = await ethers.provider.getBlock("latest");
         const expiry = block!.timestamp + expirySeconds;
         tx = await this.contract.connect(signer)["giveConsent(string,uint256)"](purpose, expiry);
       } else {
@@ -130,7 +134,7 @@ class ConsentService {
       return {
         success: true,
         receiptId: `${signer.address}-${Number(count) - 1}`,
-        transactionHash: receipt.hash
+        transactionHash: receipt!.hash
       };
     } catch (error: any) {
       this.stats.errors++;
@@ -154,7 +158,7 @@ class ConsentService {
 
       return {
         success: true,
-        transactionHash: receipt.hash
+        transactionHash: receipt!.hash
       };
     } catch (error: any) {
       this.stats.errors++;
@@ -171,13 +175,15 @@ class ConsentService {
     const consents = [];
 
     for (let i = 0; i < Number(count); i++) {
-      const consent = await this.contract.getUserConsentByIndex(userAddress, i);
+      // userConsents is the public getter for one consent by index. The
+      // Consent struct has no revoked flag: revokeConsent sets isValid to false.
+      const consent = await this.contract.userConsents(userAddress, i);
       consents.push({
         index: i,
         purpose: consent.purpose,
         timestamp: new Date(Number(consent.timestamp) * 1000),
         expiryTime: consent.expiryTime > 0 ? new Date(Number(consent.expiryTime) * 1000) : null,
-        isRevoked: consent.isRevoked
+        isRevoked: !consent.isValid
       });
     }
 
@@ -277,7 +283,7 @@ async function main() {
   console.log(`      Valid: ${check1.isValid}`);
   console.log(`      Cached: ${check1.cached}`);
 
-  // Second check - cache hit
+  // Second check - a grant is never cached, so this reads the chain again
   const check2 = await consentService.checkConsent(user1.address, "analytics");
   console.log(`\n    Check 2 - User 1 'analytics' (repeat):`);
   console.log(`      Valid: ${check2.isValid}`);
@@ -289,11 +295,17 @@ async function main() {
   console.log(`      Valid: ${check3.isValid}`);
   console.log(`      Cached: ${check3.cached}`);
 
-  // Non-existent consent
+  // Non-existent consent - the denial is cached
   const check4 = await consentService.checkConsent(user2.address, "marketing");
   console.log(`\n    Check 4 - User 2 'marketing' (not granted):`);
   console.log(`      Valid: ${check4.isValid}`);
   console.log(`      Cached: ${check4.cached}`);
+
+  // Repeat of a denial - cache hit
+  const check5 = await consentService.checkConsent(user2.address, "marketing");
+  console.log(`\n    Check 5 - User 2 'marketing' (repeat):`);
+  console.log(`      Valid: ${check5.isValid}`);
+  console.log(`      Cached: ${check5.cached}`);
 
   // Step 3: Get user consents
   console.log("\n>>> Step 3: Get all user consents");
@@ -317,11 +329,11 @@ async function main() {
   console.log(`      Success: ${revoke.success}`);
   console.log(`      TX Hash: ${revoke.transactionHash?.slice(0, 20)}...`);
 
-  // Verify revocation - should be cache miss due to invalidation
+  // Verify revocation - grants are not cached, so this reads the chain
   const checkAfterRevoke = await consentService.checkConsent(user1.address, "analytics");
   console.log(`\n    Check after revocation:`);
   console.log(`      Valid: ${checkAfterRevoke.isValid}`);
-  console.log(`      Cached: ${checkAfterRevoke.cached} (cache invalidated)`);
+  console.log(`      Cached: ${checkAfterRevoke.cached}`);
 
   // Step 5: Service statistics
   console.log("\n>>> Step 5: Service statistics");
@@ -425,7 +437,7 @@ async function main() {
   console.log("    ├─────────────────────────────────────────────────────────┤");
   console.log("    │  CACHING STRATEGY                                       │");
   console.log("    │    • TTL-based cache expiration                        │");
-  console.log("    │    • Cache invalidation on writes                      │");
+  console.log("    │    • Only denials cached; grants read from chain       │");
   console.log("    │    • User-scoped cache keys                            │");
   console.log("    │    • Cache statistics for monitoring                   │");
   console.log("    ├─────────────────────────────────────────────────────────┤");
@@ -443,7 +455,7 @@ async function main() {
   console.log("\n  Backend Service Patterns:");
   console.log("  • Service class abstraction");
   console.log("  • In-memory caching with TTL");
-  console.log("  • Cache invalidation on mutations");
+  console.log("  • Grants never cached, so revocations are seen at once");
   console.log("  • Transaction response handling");
   console.log("  • Error parsing and mapping");
   console.log("  • Service statistics tracking");
@@ -455,7 +467,9 @@ async function main() {
   console.log();
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

@@ -89,7 +89,7 @@ async function main() {
     JSON.stringify(participantData)
   ));
 
-  await integratedSystem.connect(participant).registerDataWithConsent(
+  await integratedSystem.connect(participant)["registerDataWithConsent(bytes32,string,string)"](
     identifiableHash,
     "identifiable_health_record",
     RESEARCH_DATA
@@ -158,7 +158,7 @@ async function main() {
   console.log(`    │  Hash: ${identifiableHash.slice(0, 40)}...  │`);
   console.log(`    │  Type: ${identifiableRecord.dataType}`);
   console.log(`    │  Owner: ${identifiableRecord.owner.slice(0, 10)}... (Participant)`);
-  console.log(`    │  Status: ${statusMap[identifiableRecord.status]}`);
+  console.log(`    │  Status: ${statusMap[Number(identifiableRecord.status)]}`);
   console.log("    │  Contains PII: YES (HIPAA identifiers)");
   console.log("    └─────────────────────────────────────────────────────────┘");
   console.log("                              │");
@@ -170,7 +170,7 @@ async function main() {
   console.log(`    │  Hash: ${anonymizedHash.slice(0, 40)}...  │`);
   console.log(`    │  Type: ${anonymizedRecord.dataType}`);
   console.log(`    │  Owner: ${anonymizedRecord.owner.slice(0, 10)}... (Data Manager)`);
-  console.log(`    │  Status: ${statusMap[anonymizedRecord.status]}`);
+  console.log(`    │  Status: ${statusMap[Number(anonymizedRecord.status)]}`);
   console.log("    │  Contains PII: NO (de-identified)");
   console.log("    └─────────────────────────────────────────────────────────┘");
 

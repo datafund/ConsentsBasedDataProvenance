@@ -203,7 +203,7 @@ contract.on("ConsentGiven", async (receiptId, subject, purposes) => {
 ### Caching Strategy
 
 ```typescript
-// Cache consent with TTL
+// Cache denials with TTL. Never cache a grant: a revocation must be seen at once.
 const consentCache = new Map<string, {valid: boolean, expires: number}>();
 
 async function checkConsent(receiptId: string): Promise<boolean> {
@@ -213,10 +213,12 @@ async function checkConsent(receiptId: string): Promise<boolean> {
   }
 
   const valid = await contract.isConsentValid(receiptId);
-  consentCache.set(receiptId, {
-    valid,
-    expires: Date.now() + 60000 // 1 minute TTL
-  });
+  if (!valid) {
+    consentCache.set(receiptId, {
+      valid,
+      expires: Date.now() + 60000 // 1 minute TTL
+    });
+  }
   return valid;
 }
 ```

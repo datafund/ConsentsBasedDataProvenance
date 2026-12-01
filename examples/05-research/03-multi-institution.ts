@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -74,13 +75,6 @@ async function main() {
   const MULTI_SITE_STUDY = "multi_site_clinical_trial";
   const DATA_SHARING = "cross_institution_sharing";
 
-  // AuditAction enum
-  const AuditAction = {
-    ConsentGiven: 0,
-    DataRegistered: 3,
-    DataAccessed: 4
-  };
-
   // === SCENARIO ===
 
   // Step 1: Participant enrolls at Site A
@@ -116,7 +110,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(participant).registerDataWithConsent(
+  await integratedSystem.connect(participant)["registerDataWithConsent(bytes32,string,string)"](
     participantDataHash,
     "multi_site_participant_record",
     MULTI_SITE_STUDY

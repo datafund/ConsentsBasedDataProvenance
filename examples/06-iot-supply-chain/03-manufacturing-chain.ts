@@ -73,7 +73,7 @@ async function main() {
     JSON.stringify(rawMaterialsData)
   ));
 
-  await dataProvenance.connect(rawMaterialSupplier).registerData(
+  await dataProvenance.connect(rawMaterialSupplier)["registerData(bytes32,string)"](
     rawMaterialsHash,
     "raw_materials"
   );
@@ -103,7 +103,11 @@ async function main() {
     JSON.stringify(assemblyData)
   ));
 
-  await dataProvenance.connect(assemblyLine).transformData(
+  // recordTransformation only accepts the owner of the source record, so each
+  // stage hands its record to the next stage before that stage records its step.
+  await dataProvenance.connect(rawMaterialSupplier).transferDataOwnership(rawMaterialsHash, assemblyLine.address);
+
+  await dataProvenance.connect(assemblyLine).recordTransformation(
     rawMaterialsHash,
     assemblyHash,
     "assembly: raw_materials → assembled_units, Line A, 100 units"
@@ -137,7 +141,9 @@ async function main() {
     JSON.stringify(qcData)
   ));
 
-  await dataProvenance.connect(qcDepartment).transformData(
+  await dataProvenance.connect(assemblyLine).transferDataOwnership(assemblyHash, qcDepartment.address);
+
+  await dataProvenance.connect(qcDepartment).recordTransformation(
     assemblyHash,
     qcHash,
     `quality_control: 3 tests, ${qcData.passedUnits}/${qcData.passedUnits + qcData.failedUnits} passed`
@@ -170,7 +176,9 @@ async function main() {
     JSON.stringify(packagingData)
   ));
 
-  await dataProvenance.connect(packaging).transformData(
+  await dataProvenance.connect(qcDepartment).transferDataOwnership(qcHash, packaging.address);
+
+  await dataProvenance.connect(packaging).recordTransformation(
     qcHash,
     packagingHash,
     "packaging: anti-static boxes, 10 units/box, labeled"
@@ -203,7 +211,9 @@ async function main() {
     JSON.stringify(shippingData)
   ));
 
-  await dataProvenance.connect(shipping).transformData(
+  await dataProvenance.connect(packaging).transferDataOwnership(packagingHash, shipping.address);
+
+  await dataProvenance.connect(shipping).recordTransformation(
     packagingHash,
     shippingHash,
     `shipping: ${shippingData.shipment.carrier}, tracking=${shippingData.shipment.trackingNumber}`
