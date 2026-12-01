@@ -151,10 +151,8 @@ async function main() {
   console.log("\n>>> Step 5: Credit bureau accesses customer data");
   console.log("    Bureau queries data after consent verification.\n");
 
-  // Credit bureau gives its own consent (representing its data handling policy)
-  await consentReceipt.connect(creditBureau)["giveConsent(string)"](CREDIT_CHECK);
-
-  // Bureau accesses the credit data
+  // The access is answered from the customer's (the registrant's) consent for the
+  // profile's stored purpose; the bureau's own consent does not decide it.
   await integratedSystem.connect(creditBureau).accessDataWithConsent(
     creditDataHash,
     CREDIT_CHECK

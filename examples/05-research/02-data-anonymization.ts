@@ -179,8 +179,8 @@ async function main() {
   // Step 5: Researcher accesses anonymized data
   console.log("\n>>> Step 5: Researcher accesses anonymized data for analysis");
 
-  await consentReceipt.connect(researcher)["giveConsent(string)"](ANONYMIZED_ANALYSIS);
-
+  // The access is answered from the participant's (the registrant's) consent for
+  // the record's stored purpose; the researcher's own consent does not decide it.
   await integratedSystem.connect(researcher).accessDataWithConsent(
     anonymizedHash,
     ANONYMIZED_ANALYSIS
