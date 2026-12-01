@@ -200,9 +200,13 @@ async function main() {
     }
   }
 
-  // Verify analytics can't access new data
+  // Revoking analytics consent stops the service at the application check in
+  // Step 5. The registry access is still answered from the owner's data
+  // collection consent, the purpose stored with the records.
   const canAccessAnalytics = await consentReceipt.getConsentStatus(deviceOwner.address, ANALYTICS);
   console.log(`    Analytics consent now: ${canAccessAnalytics ? "ACTIVE" : "REVOKED"}`);
+  console.log("    The analytics service now stops at the application check;");
+  console.log("    registry access is still answered from the data collection consent.");
 
   // === DEVICE REPORT ===
 
