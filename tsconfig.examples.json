@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "./examples",
+    "./typechain-types",
+    "./hardhat.config.ts"
+  ],
+  "files": ["./hardhat.config.ts"]
+}

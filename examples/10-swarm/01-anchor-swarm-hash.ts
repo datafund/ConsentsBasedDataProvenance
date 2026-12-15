@@ -106,7 +106,7 @@ async function main() {
   // Here we simulate one. In production, this comes from the Swarm upload response.
   const swarmHash = "0xaabbccddee0011223344556677889900aabbccddee00112233445566778899ff";
 
-  const tx1 = await dataProvenance.connect(dataOwner).registerData(
+  const tx1 = await dataProvenance.connect(dataOwner)["registerData(bytes32,string)"](
     swarmHash,
     "swarm-document"
   );
@@ -126,7 +126,7 @@ async function main() {
 
   console.log(`    Owner:     ${record.owner}`);
   console.log(`    Type:      ${record.dataType}`);
-  console.log(`    Status:    ${statusMap[record.status]}`);
+  console.log(`    Status:    ${statusMap[Number(record.status)]}`);
   console.log(`    Timestamp: ${new Date(Number(record.timestamp) * 1000).toISOString()}`);
   console.log(`    ✓ Proof of ownership established`);
 
@@ -172,7 +172,7 @@ async function main() {
   console.log(`    │  Hash:   ${swarmHash.slice(0, 30)}...`);
   console.log(`    │  Type:   ${original.dataType}`);
   console.log(`    │  Owner:  ${original.owner.slice(0, 10)}...`);
-  console.log(`    │  Status: ${statusMap[original.status]}`);
+  console.log(`    │  Status: ${statusMap[Number(original.status)]}`);
   console.log(`    │  Access: ${original.accessors.length} reader(s)`);
   console.log("    │");
   console.log("    └──── ↓ [encrypted: AES-256-GCM] ────");
@@ -180,7 +180,7 @@ async function main() {
   console.log(`    │  Hash:   ${encryptedSwarmHash.slice(0, 30)}...`);
   console.log(`    │  Type:   ${encrypted.dataType}`);
   console.log(`    │  Owner:  ${encrypted.owner.slice(0, 10)}...`);
-  console.log(`    │  Status: ${statusMap[encrypted.status]}`);
+  console.log(`    │  Status: ${statusMap[Number(encrypted.status)]}`);
   console.log("    │");
   console.log("    └────────────────────────────────────────────────────");
 
@@ -192,7 +192,7 @@ async function main() {
   await dataProvenance.connect(dataOwner).setDataStatus(swarmHash, 1); // Restricted
 
   const restricted = await dataProvenance.getDataRecord(swarmHash);
-  console.log(`    ✓ Original hash status: ${statusMap[restricted.status]}`);
+  console.log(`    ✓ Original hash status: ${statusMap[Number(restricted.status)]}`);
   console.log("      Apps should now only serve the encrypted version.");
 
   // === SUMMARY ===

@@ -23,6 +23,7 @@
  */
 
 import { ethers } from "hardhat";
+import { AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -52,25 +53,6 @@ async function main() {
   await auditLog.setAuthorizedRecorder(employee1.address, true);
   await auditLog.setAuthorizedRecorder(employee2.address, true);
   console.log("    ✓ Employees authorized as recorders");
-
-  // Audit action types
-  const AuditAction = {
-    ConsentGiven: 0,
-    ConsentRevoked: 1,
-    ConsentExpired: 2,
-    DataRegistered: 3,
-    DataAccessed: 4,
-    DataDeleted: 5,
-    DataTransformed: 6,
-    AccessGranted: 7,
-    AccessRevoked: 8
-  };
-
-  const ActionNames = [
-    "ConsentGiven", "ConsentRevoked", "ConsentExpired",
-    "DataRegistered", "DataAccessed", "DataDeleted",
-    "DataTransformed", "AccessGranted", "AccessRevoked"
-  ];
 
   // Subject IDs (hashed identifiers)
   const subjectIds = {
@@ -187,12 +169,13 @@ async function main() {
     console.log(`\n    ${subject.name}: ${count} audit entries`);
 
     if (count > 0n) {
-      const indices = await auditLog.getAuditsBySubject(subject.id);
-      console.log(`      Entry indices: [${indices.slice(0, 5).map(i => i.toString()).join(", ")}${indices.length > 5 ? "..." : ""}]`);
+      // The query is paginated (offset, limit) and returns the entries themselves.
+      const entries = await auditLog.getAuditsBySubject(subject.id, 0, count);
+      console.log(`      Entries returned: ${entries.length}`);
 
       // Get first entry details
-      const firstEntry = await auditLog.getAuditEntry(indices[0]);
-      console.log(`      First entry: ${ActionNames[firstEntry.action]}`);
+      const firstEntry = entries[0];
+      console.log(`      First entry: ${ActionNames[Number(firstEntry.action)]}`);
       console.log(`      Metadata: ${firstEntry.metadata.slice(0, 50)}...`);
     }
   }
@@ -215,13 +198,13 @@ async function main() {
     console.log(`      Total actions: ${count}`);
 
     if (count > 0n) {
-      const indices = await auditLog.getAuditsByActor(actor.address);
+      // The query is paginated (offset, limit) and returns the entries themselves.
+      const entries = await auditLog.getAuditsByActor(actor.address, 0, count);
 
       // Count action types
       const actionCounts: Record<number, number> = {};
-      for (const idx of indices) {
-        const entry = await auditLog.getAuditEntry(idx);
-        actionCounts[entry.action] = (actionCounts[entry.action] || 0) + 1;
+      for (const entry of entries) {
+        actionCounts[Number(entry.action)] = (actionCounts[Number(entry.action)] || 0) + 1;
       }
 
       console.log("      Action breakdown:");
@@ -241,7 +224,7 @@ async function main() {
   const actionBreakdown: Record<number, number> = {};
   for (let i = 0; i < Number(totalEntries); i++) {
     const entry = await auditLog.getAuditEntry(i);
-    actionBreakdown[entry.action] = (actionBreakdown[entry.action] || 0) + 1;
+    actionBreakdown[Number(entry.action)] = (actionBreakdown[Number(entry.action)] || 0) + 1;
   }
 
   console.log("    ACTION TYPE SUMMARY:");
@@ -257,22 +240,25 @@ async function main() {
   // Step 5: Detailed audit trail for specific subject
   console.log("\n>>> Step 5: Detailed audit trail for Subject 1");
 
-  const subject1Indices = await auditLog.getAuditsBySubject(subjectIds.subject1);
+  const subject1Entries = await auditLog.getAuditsBySubject(
+    subjectIds.subject1,
+    0,
+    await auditLog.getSubjectAuditCount(subjectIds.subject1)
+  );
 
   console.log("\n    COMPLETE AUDIT TRAIL - SUBJECT 1:");
   console.log("    ═══════════════════════════════════════════════════════");
 
-  for (let i = 0; i < subject1Indices.length; i++) {
-    const entry = await auditLog.getAuditEntry(subject1Indices[i]);
+  for (let i = 0; i < subject1Entries.length; i++) {
+    const entry = subject1Entries[i];
     const block = await ethers.provider.getBlock(entry.timestamp);
     const timestamp = block ? new Date(block.timestamp * 1000).toISOString() : "Unknown";
 
     console.log(`\n    Entry ${i + 1}:`);
-    console.log(`      Index: ${subject1Indices[i]}`);
-    console.log(`      Action: ${ActionNames[entry.action]}`);
+    console.log(`      Action: ${ActionNames[Number(entry.action)]}`);
     console.log(`      Actor: ${entry.actor.slice(0, 15)}...`);
     console.log(`      Block: ${entry.timestamp}`);
-    console.log(`      Data: ${entry.relatedData === ethers.ZeroHash ? "(none)" : entry.relatedData.slice(0, 20) + "..."}`);
+    console.log(`      Data: ${entry.relatedId === ethers.ZeroHash ? "(none)" : entry.relatedId.slice(0, 20) + "..."}`);
 
     // Parse metadata
     try {

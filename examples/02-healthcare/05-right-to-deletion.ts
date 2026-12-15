@@ -81,7 +81,7 @@ async function main() {
     ));
     dataHashes.push(hash);
 
-    await dataProvenance.connect(patient).registerData(hash, record.type);
+    await dataProvenance.connect(patient)["registerData(bytes32,string)"](hash, record.type);
     console.log(`    ✓ ${record.desc}`);
     console.log(`      Hash: ${hash.slice(0, 20)}...`);
   }
@@ -93,7 +93,7 @@ async function main() {
 
   for (let i = 0; i < dataHashes.length; i++) {
     const record = await dataProvenance.getDataRecord(dataHashes[i]);
-    console.log(`    ${records[i].type}: ${statusMap[record.status]}`);
+    console.log(`    ${records[i].type}: ${statusMap[Number(record.status)]}`);
   }
 
   // Step 3: Patient decides to delete specific records
@@ -103,11 +103,14 @@ async function main() {
   const imagingHash = dataHashes[2]; // imaging record
   const imagingRecord = records[2];
 
-  // Request formal deletion with proof (also marks as Deleted in DataProvenance)
+  // Request formal deletion with proof. requestDeletion records the proof in
+  // DataDeletion only; it does not change the record's status in
+  // DataProvenance, so the patient marks the record Deleted there separately.
   await dataDeletion.connect(patient).requestDeletion(
     imagingHash,
     "Patient request - GDPR Article 17 Right to Erasure"
   );
+  await dataProvenance.connect(patient).setDataStatus(imagingHash, 2); // 2 = Deleted
 
   console.log(`    ✓ Deletion requested for: ${imagingRecord.desc}`);
   console.log(`      Reason: GDPR Article 17 Right to Erasure`);
@@ -147,6 +150,7 @@ async function main() {
     prescriptionHash,
     "Patient request - no longer needed"
   );
+  await dataProvenance.connect(patient).setDataStatus(prescriptionHash, 2); // 2 = Deleted
 
   console.log("    ✓ Prescription data deleted");
 
@@ -177,7 +181,7 @@ async function main() {
   for (let i = 0; i < dataHashes.length; i++) {
     const record = await dataProvenance.getDataRecord(dataHashes[i]);
     const accessible = await dataDeletion.isDataAccessible(dataHashes[i]);
-    const status = statusMap[record.status];
+    const status = statusMap[Number(record.status)];
     const accessStr = accessible ? "Yes" : "No";
     const padding1 = " ".repeat(Math.max(0, 18 - records[i].type.length));
     const padding2 = " ".repeat(Math.max(0, 12 - status.length));

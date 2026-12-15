@@ -127,7 +127,7 @@ This auto-generates:
 
 **5. Update README.md**
 
-Update the "Deployed Contracts" table with the new V(N+1) addresses. Move the previous addresses to the "Previous Deployments (Superseded)" section. Only keep the key contracts (DataProvenance, IntegratedSystem) in the previous deployments list to avoid bloat.
+Update the "Deployed Contracts" table with the new addresses, and add a row to the "Contract Versions" table. Module numbers are not version numbers: module `ConsentSystemV<N>` deploys DataProvenance v<N+1> (for example, `ConsentSystemV3` deployed v4). Move the previous addresses to the "Previous Deployments (Superseded)" section. Only keep the key contracts (DataProvenance, IntegratedSystem) in the previous deployments list to avoid bloat.
 
 **6. Commit and push**
 ```bash
@@ -186,3 +186,15 @@ Per-record: `MAX_TRANSFORMATIONS` = 100 (per record, chains are unbounded), `MAX
 - Nonce-based receipt ID generation (KantaraConsentReceipt)
 - Constructor address validation
 - Data status management for consent revocation cascade
+
+## Writing style
+
+Write all communication in the style of the [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/welcome/). This covers issues, pull requests, review and issue comments, commit messages, and documentation.
+
+- Use plain, direct language, with one idea per sentence. State what happened and why. Don't use figurative or clever phrasing.
+- Use active voice and present tense. In documentation, address the reader as "you".
+- Use sentence-case headings, and keep paragraphs short.
+- Use the exact technical terms: endpoint, flag, field and function names as they appear in the code. Define any term the reader might not know, and use one term per concept.
+- Spell out an abbreviation the first time you use it. Don't use slang or filler.
+- Use bulleted lists for parallel items, numbered lists for steps, and tables for comparisons.
+- Say whether each claim is verified, and how, or whether it is a hypothesis.

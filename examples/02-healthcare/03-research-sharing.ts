@@ -92,7 +92,7 @@ async function main() {
   // Step 2: Hospital registers original medical data
   console.log("\n>>> Step 2: Hospital registers patient's medical data");
 
-  await integratedSystem.connect(patient).registerDataWithConsent(
+  await integratedSystem.connect(patient)["registerDataWithConsent(bytes32,string,string)"](
     originalDataHash,
     "patient_medical_record",
     TREATMENT
@@ -197,7 +197,7 @@ async function main() {
   // Check data status
   const anonRecordAfter = await dataProvenance.getDataRecord(anonymizedDataHash);
   const statusMap = ["ACTIVE", "RESTRICTED", "DELETED"];
-  console.log(`    Anonymized data status: ${statusMap[anonRecordAfter.status]}`);
+  console.log(`    Anonymized data status: ${statusMap[Number(anonRecordAfter.status)]}`);
 
   // Step 9: Show complete audit trail
   console.log("\n>>> Step 9: Complete data lineage audit");
@@ -213,7 +213,7 @@ async function main() {
   console.log("        Hash: " + anonymizedDataHash.slice(0, 20) + "...");
   console.log("        Type: " + anonymizedRecord.dataType);
   console.log("        Consent: " + RESEARCH + " (REVOKED)");
-  console.log("        Status: " + statusMap[anonRecordAfter.status]);
+  console.log("        Status: " + statusMap[Number(anonRecordAfter.status)]);
   console.log("        Accessors: " + anonRecordAfter.accessors.length);
 
   // === SUMMARY ===

@@ -22,35 +22,7 @@
  */
 
 import { ethers } from "hardhat";
-
-// AuditAction enum values matching the contract
-const AuditAction = {
-  ConsentGiven: 0,
-  ConsentRevoked: 1,
-  ConsentExpired: 2,
-  DataRegistered: 3,
-  DataAccessed: 4,
-  DataTransformed: 5,
-  DataRestricted: 6,
-  DataDeleted: 7,
-  OwnershipTransferred: 8,
-  AccessGranted: 9,
-  AccessRevoked: 10
-};
-
-const ActionNames = [
-  "ConsentGiven",
-  "ConsentRevoked",
-  "ConsentExpired",
-  "DataRegistered",
-  "DataAccessed",
-  "DataTransformed",
-  "DataRestricted",
-  "DataDeleted",
-  "OwnershipTransferred",
-  "AccessGranted",
-  "AccessRevoked"
-];
+import { AuditAction, AuditActionNames as ActionNames } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -203,7 +175,7 @@ async function main() {
   for (let i = 0; i < patientAudits.length; i++) {
     const entry = patientAudits[i];
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     const metadata = JSON.parse(entry.metadata);
 
     console.log(`    [${i + 1}] ${timestamp}`);
@@ -226,7 +198,7 @@ async function main() {
 
   for (const entry of doctorAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     console.log(`    • ${timestamp} - ${action}`);
   }
 
@@ -240,7 +212,7 @@ async function main() {
 
   for (const entry of nurseAudits) {
     const timestamp = new Date(Number(entry.timestamp) * 1000).toLocaleString();
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     const metadata = JSON.parse(entry.metadata);
     console.log(`    • ${timestamp} - ${action}`);
     console.log(`      Reason: ${metadata.reason || "N/A"}`);
@@ -264,7 +236,7 @@ async function main() {
   // Count by action type
   const actionCounts: { [key: string]: number } = {};
   for (const entry of patientAudits) {
-    const action = ActionNames[entry.action];
+    const action = ActionNames[Number(entry.action)];
     actionCounts[action] = (actionCounts[action] || 0) + 1;
   }
 

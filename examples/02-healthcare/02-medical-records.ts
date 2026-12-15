@@ -89,7 +89,7 @@ async function main() {
   const diagnosisHash = createRecordHash("PATIENT-001", "diagnosis", "VISIT-2024-001");
 
   // Patient registers their own data with consent (in real world, hospital system would act on behalf)
-  await integratedSystem.connect(patient).registerDataWithConsent(
+  await integratedSystem.connect(patient)["registerDataWithConsent(bytes32,string,string)"](
     diagnosisHash,
     "diagnosis_report",
     TREATMENT_PURPOSE
@@ -104,7 +104,7 @@ async function main() {
 
   const labResultsHash = createRecordHash("PATIENT-001", "lab_results", "VISIT-2024-001");
 
-  await integratedSystem.connect(patient).registerDataWithConsent(
+  await integratedSystem.connect(patient)["registerDataWithConsent(bytes32,string,string)"](
     labResultsHash,
     "laboratory_results",
     TREATMENT_PURPOSE
@@ -119,7 +119,7 @@ async function main() {
 
   const consultationHash = createRecordHash("PATIENT-001", "consultation", "VISIT-2024-001");
 
-  await integratedSystem.connect(patient).registerDataWithConsent(
+  await integratedSystem.connect(patient)["registerDataWithConsent(bytes32,string,string)"](
     consultationHash,
     "specialist_consultation",
     TREATMENT_PURPOSE
@@ -141,7 +141,7 @@ async function main() {
 
     console.log(`    Record: ${dataHash.slice(0, 20)}...`);
     console.log(`      Type: ${record.dataType}`);
-    console.log(`      Status: ${statusMap[record.status]}`);
+    console.log(`      Status: ${statusMap[Number(record.status)]}`);
     console.log(`      Registered: ${new Date(Number(record.timestamp) * 1000).toLocaleString()}`);
 
     // Check consent purpose

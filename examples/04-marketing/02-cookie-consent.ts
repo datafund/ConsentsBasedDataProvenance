@@ -206,7 +206,7 @@ async function main() {
 
   for (const [key, info] of Object.entries(categoryDescriptions)) {
     let status: string;
-    let expiry: string;
+    let expiry: string | undefined;
 
     if (info.required) {
       status = "Required";

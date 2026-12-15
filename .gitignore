@@ -9,6 +9,13 @@ ignition/deployments/*/build-info/
 dist/*
 !dist/abis/
 .*/
+# Track .github/: the rule above would silently ignore the CI workflows.
+!.github/
+# Local files: macOS Finder data, the localhost deploy record that
+# scripts/deploy.ts writes, and personal editor (MCP) config.
+.DS_Store
+/deployments.json
+/.mcp.json
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

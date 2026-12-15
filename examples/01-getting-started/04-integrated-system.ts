@@ -64,7 +64,7 @@ async function main() {
   const dataHash = ethers.keccak256(ethers.toUtf8Bytes("user_profile_data"));
 
   try {
-    await integratedSystem.connect(user).registerDataWithConsent(
+    await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
       dataHash,
       "user_profile",
       "data_storage"
@@ -89,7 +89,7 @@ async function main() {
   // Step 3: Register data WITH consent
   console.log("\n>>> Step 3: Register data WITH consent");
 
-  const tx = await integratedSystem.connect(user).registerDataWithConsent(
+  const tx = await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     dataHash,
     "user_profile",
     "data_storage"
@@ -130,7 +130,7 @@ async function main() {
   console.log("    ✓ Consent granted for 'analytics'");
 
   const analyticsDataHash = ethers.keccak256(ethers.toUtf8Bytes("user_analytics_data"));
-  await integratedSystem.connect(user).registerDataWithConsent(
+  await integratedSystem.connect(user)["registerDataWithConsent(bytes32,string,string)"](
     analyticsDataHash,
     "analytics_record",
     "analytics"

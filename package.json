@@ -5,6 +5,7 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "typecheck:examples": "tsc -p tsconfig.examples.json",
     "test:coverage": "hardhat coverage",
     "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
     "node": "hardhat node",
@@ -52,10 +53,10 @@
     "example:integration:errors": "hardhat run examples/09-integration-patterns/04-error-handling.ts --network localhost",
     "example:swarm:anchor": "hardhat run examples/10-swarm/01-anchor-swarm-hash.ts --network localhost",
     "post-deploy": "hardhat run scripts/post-deploy.ts",
-    "deploy:ignition:local": "hardhat ignition deploy ignition/modules/ConsentSystem.ts --network localhost && npm run post-deploy",
-    "deploy:ignition:sepolia": "hardhat ignition deploy ignition/modules/ConsentSystem.ts --network sepolia && npm run post-deploy",
-    "deploy:ignition:chiado": "hardhat ignition deploy ignition/modules/ConsentSystem.ts --network chiado && npm run post-deploy",
-    "deploy:ignition:baseSepolia": "hardhat ignition deploy ignition/modules/ConsentSystem.ts --network baseSepolia && npm run post-deploy",
+    "deploy:ignition:local": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network localhost && npm run post-deploy",
+    "deploy:ignition:sepolia": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network sepolia && npm run post-deploy",
+    "deploy:ignition:chiado": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network chiado && npm run post-deploy",
+    "deploy:ignition:baseSepolia": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network baseSepolia && npm run post-deploy",
     "verify:sepolia": "hardhat ignition verify ConsentSystem --network sepolia",
     "verify:chiado": "hardhat ignition verify ConsentSystem --network chiado",
     "verify:baseSepolia": "hardhat ignition verify ConsentSystem --network baseSepolia"

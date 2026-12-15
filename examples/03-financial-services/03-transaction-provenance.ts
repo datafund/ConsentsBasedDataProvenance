@@ -90,7 +90,7 @@ async function main() {
     })
   ));
 
-  await integratedSystem.connect(sender).registerDataWithConsent(
+  await integratedSystem.connect(sender)["registerDataWithConsent(bytes32,string,string)"](
     initiatedHash,
     "transaction_initiated",
     TX_PROCESSING
@@ -209,7 +209,7 @@ async function main() {
     console.log(`    │  Hash: ${hash.slice(0, 30)}...`);
     console.log(`    │  Type: ${record.dataType}`);
     console.log(`    │  Owner: ${record.owner.slice(0, 10)}...`);
-    console.log(`    │  Status: ${statusMap[record.status]}`);
+    console.log(`    │  Status: ${statusMap[Number(record.status)]}`);
 
     if (record.transformationLinks.length > 0) {
       console.log(`    │  Transformation: ${record.transformationLinks[0].description}`);

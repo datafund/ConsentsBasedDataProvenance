@@ -78,7 +78,7 @@ async function main() {
     ));
     dataHashes.push(hash);
 
-    await dataProvenance.connect(customer).registerData(hash, record.type);
+    await dataProvenance.connect(customer)["registerData(bytes32,string)"](hash, record.type);
     console.log(`    ✓ ${record.type}: ${record.desc}`);
   }
 
@@ -96,7 +96,7 @@ async function main() {
   for (let i = 0; i < dataHashes.length; i++) {
     const record = await dataProvenance.getDataRecord(dataHashes[i]);
     const accessible = await dataDeletion.isDataAccessible(dataHashes[i]);
-    console.log(`      ${customerData[i].type}: ${statusMap[record.status]} (accessible: ${accessible})`);
+    console.log(`      ${customerData[i].type}: ${statusMap[Number(record.status)]} (accessible: ${accessible})`);
   }
 
   // Step 2: Identify data requiring special retention
@@ -125,14 +125,16 @@ async function main() {
   const deletionProofs: { type: string; proofHash: string }[] = [];
 
   for (const item of forDeletion) {
-    // First mark as deleted in provenance
-    await dataProvenance.connect(customer).updateDataStatus(item.hash, 2); // 2 = Deleted
-
-    // Then request formal deletion with proof
+    // First request formal deletion with proof. requestDeletion does not
+    // change the status in DataProvenance, and it refuses a record that is
+    // already marked Deleted there, so it has to come first.
     await dataDeletion.connect(customer).requestDeletion(
       item.hash,
       `Account closure - Customer request (GDPR Article 17)`
     );
+
+    // Then mark as deleted in provenance
+    await dataProvenance.connect(customer).setDataStatus(item.hash, 2); // 2 = Deleted
 
     // Get the deletion proof
     const [, proof] = await dataDeletion.verifyDeletion(item.hash);
@@ -148,10 +150,10 @@ async function main() {
   const transactionHashIndex = customerData.findIndex(d => d.type === "transaction_history");
   const transactionHash = dataHashes[transactionHashIndex];
 
-  await dataProvenance.connect(customer).updateDataStatus(transactionHash, 1); // 1 = Restricted
+  await dataProvenance.connect(customer).setDataStatus(transactionHash, 1); // 1 = Restricted
 
   const restrictedRecord = await dataProvenance.getDataRecord(transactionHash);
-  console.log(`    ✓ transaction_history: ${statusMap[restrictedRecord.status]}`);
+  console.log(`    ✓ transaction_history: ${statusMap[Number(restrictedRecord.status)]}`);
   console.log("      Reason: 7-year regulatory retention requirement");
 
   // Step 5: Verify all deletions
@@ -165,7 +167,7 @@ async function main() {
     const accessible = await dataDeletion.isDataAccessible(dataHashes[i]);
     const [isDeleted] = await dataDeletion.verifyDeletion(dataHashes[i]);
 
-    let status = statusMap[record.status];
+    let status = statusMap[Number(record.status)];
     if (isDeleted) status = "DELETED (with proof)";
 
     console.log(`      ${customerData[i].type}:`);

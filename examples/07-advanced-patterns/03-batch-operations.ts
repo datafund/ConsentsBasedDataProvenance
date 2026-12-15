@@ -21,6 +21,7 @@
  */
 
 import { ethers } from "hardhat";
+import { Purpose, ConsentType } from "../common/enums";
 
 async function main() {
   console.log("\n" + "=".repeat(60));
@@ -46,20 +47,6 @@ async function main() {
   // Get current time
   const block = await ethers.provider.getBlock("latest");
   const currentTime = block!.timestamp;
-
-  // Purpose enum values
-  const Purpose = {
-    ServiceProvision: 0,
-    DirectMarketing: 17,
-    ScientificResearch: 26,
-    ContentPersonalization: 33,
-    PerformanceAnalytics: 24
-  };
-
-  const ConsentType = {
-    ExplicitAffirmative: 4,
-    InformedExplicit: 6
-  };
 
   // === SCENARIO ===
 
