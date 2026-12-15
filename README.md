@@ -348,7 +348,7 @@ Rules for `recordMergeTransformation(bytes32[] _sourceDataHashes, bytes32 _newDa
 To use lineage from a client instead of the contract, see:
 - SDK: [swarm_provenance_SDK](https://github.com/datafund/swarm_provenance_SDK#blockchain-anchoring-chain) (`recordTransformation`, `mergeTransform`, `getProvenanceChain`)
 - CLI: [chain workflows](https://github.com/datafund/swarm_provenance_CLI/blob/main/docs/chain-workflows.md)
-- MCP server: [swarm_provenance_MCP tools](https://github.com/datafund/swarm_provenance_MCP#available-tools) (`record_transform`, `record_merge_transform`, `get_provenance_chain`) and [SKILLS.md](https://github.com/datafund/swarm_provenance_MCP/blob/main/SKILLS.md)
+- MCP server: [swarm_provenance_MCP tools](https://github.com/datafund/swarm_provenance_MCP#available-tools) (`record_transform`, `record_merge_transform`, `get_provenance_chain`) and [SKILLS.md](https://github.com/datafund/swarm_provenance_MCP/blob/main/swarm_provenance_mcp/SKILLS.md)
 
 Lineage functions differ between deployed versions. See [Lineage Support per Version](#lineage-support-per-version).
 
