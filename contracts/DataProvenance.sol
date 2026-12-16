@@ -285,6 +285,7 @@ contract DataProvenance {
     ) public {
         require(dataRecords[_originalDataHash].owner == msg.sender, "Not the owner of the original data");
         require(dataRecords[_originalDataHash].status == DataStatus.Active, "Data is not active");
+        require(_newDataHash != bytes32(0), "Invalid data hash");
         require(dataRecords[_newDataHash].owner == address(0), "New data hash already exists");
         require(bytes(_transformation).length > 0, "Transformation cannot be empty");
         require(bytes(_transformation).length <= 256, "Transformation too long");
@@ -322,6 +323,7 @@ contract DataProvenance {
     ) public {
         require(_sourceDataHashes.length >= 2, "Merge requires at least 2 sources");
         require(_sourceDataHashes.length <= MAX_MERGE_SOURCES, "Too many merge sources");
+        require(_newDataHash != bytes32(0), "Invalid data hash");
         require(dataRecords[_newDataHash].owner == address(0), "New data hash already exists");
         require(bytes(_transformation).length > 0, "Transformation cannot be empty");
         require(bytes(_transformation).length <= 256, "Transformation too long");

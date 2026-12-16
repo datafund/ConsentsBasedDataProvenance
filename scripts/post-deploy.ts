@@ -26,6 +26,26 @@ function extractContractName(key: string): string {
   return parts.length > 1 ? parts[1] : parts[0];
 }
 
+// Publish only the module of the latest key; refuse when another module on the
+// chain has a contract this one lacks, as the list would mix deployment generations.
+function selectModuleContracts(chainId: string, addresses: DeployedAddresses): Map<string, string> {
+  const keys = Object.keys(addresses);
+  const moduleOf = (key: string) => (key.includes("#") ? key.split("#")[0] : "");
+  const latest = moduleOf(keys[keys.length - 1]);
+  const contracts = new Map<string, string>();
+  for (const key of keys) {
+    if (moduleOf(key) === latest) contracts.set(extractContractName(key), addresses[key]);
+  }
+  const missing = [...new Set(keys.map(extractContractName))].filter((n) => !contracts.has(n));
+  if (missing.length > 0) {
+    throw new Error(
+      `chain ${chainId}: module "${latest}" has no ${missing.join(", ")}; publishing would mix deployment generations. ` +
+        `Finish deploying that module first.`
+    );
+  }
+  return contracts;
+}
+
 function findChainDirs(deploymentsDir: string): string[] {
   if (!fs.existsSync(deploymentsDir)) return [];
   return fs
@@ -145,12 +165,8 @@ async function main() {
     const addresses = readDeployedAddresses(chainDir);
     if (!addresses || Object.keys(addresses).length === 0) continue;
 
-    const contracts = new Map<string, string>();
-    for (const [key, address] of Object.entries(addresses)) {
-      const name = extractContractName(key);
-      contracts.set(name, address);
-      allContractNames.add(name);
-    }
+    const contracts = selectModuleContracts(chainId, addresses);
+    for (const name of contracts.keys()) allContractNames.add(name);
 
     deployments.set(chainId, { contracts });
   }

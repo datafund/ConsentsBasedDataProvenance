@@ -47,7 +47,8 @@ const config: HardhatUserConfig = {
     apiKey: {
       sepolia: process.env.ETHERSCAN_API_KEY || "",
       chiado: "no-api-key-needed",
-      baseSepolia: process.env.BASESCAN_API_KEY || "no-api-key-needed",
+      // Verified on Blockscout (customChains below), which needs no key
+      baseSepolia: "no-api-key-needed",
     },
     customChains: [
       {
