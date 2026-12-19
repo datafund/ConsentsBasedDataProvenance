@@ -88,6 +88,9 @@
     },
     "@ethersproject/providers": {
       "ws": "^8.23.1"
+    },
+    "mocha": {
+      "serialize-javascript": "^7.1.5"
     }
   }
 }
