@@ -91,6 +91,9 @@
     },
     "mocha": {
       "serialize-javascript": "^7.1.5"
+    },
+    "solc": {
+      "tmp": "^0.2.7"
     }
   }
 }
