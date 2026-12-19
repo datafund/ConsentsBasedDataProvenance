@@ -57,9 +57,7 @@
     "deploy:ignition:sepolia": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network sepolia && npm run post-deploy",
     "deploy:ignition:chiado": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network chiado && npm run post-deploy",
     "deploy:ignition:baseSepolia": "hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network baseSepolia && npm run post-deploy",
-    "verify:sepolia": "hardhat ignition verify ConsentSystem --network sepolia",
-    "verify:chiado": "hardhat ignition verify ConsentSystem --network chiado",
-    "verify:baseSepolia": "hardhat ignition verify ConsentSystem --network baseSepolia"
+    "verify:baseSepolia": "hardhat ignition verify chain-84532"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.0.0",

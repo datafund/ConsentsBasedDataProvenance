@@ -27,10 +27,10 @@ npx hardhat node                                     # Start local node
 npx hardhat run scripts/deploy.ts --network localhost
 
 # Hardhat Ignition deployments
-npx hardhat ignition deploy ignition/modules/ConsentSystem.ts --network localhost   # Local
-npx hardhat ignition deploy ignition/modules/ConsentSystem.ts --network sepolia     # Sepolia
-npx hardhat ignition deploy ignition/modules/ConsentSystem.ts --network chiado      # Gnosis Chiado
-npx hardhat ignition deploy ignition/modules/ConsentSystem.ts --network baseSepolia # Base Sepolia
+npx hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network localhost   # Local
+npx hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network sepolia     # Sepolia
+npx hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network chiado      # Gnosis Chiado
+npx hardhat ignition deploy ignition/modules/ConsentSystemV3.ts --network baseSepolia # Base Sepolia
 
 # Contract verification (via Blockscout, no API key needed)
 npx hardhat verify --network baseSepolia <CONTRACT_ADDRESS>
