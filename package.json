@@ -85,6 +85,9 @@
   "overrides": {
     "@nomicfoundation/ignition-core": {
       "lodash": "^4.18.1"
+    },
+    "@ethersproject/providers": {
+      "ws": "^8.23.1"
     }
   }
 }
