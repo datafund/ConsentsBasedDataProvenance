@@ -75,11 +75,31 @@
     "chai": "^4.3.0",
     "dotenv": "^17.2.4",
     "ethers": "^6.9.0",
-    "hardhat": "^2.19.0",
+    "hardhat": ">=2.19.0 <2.30.0",
     "hardhat-gas-reporter": "^1.0.0",
     "solidity-coverage": "^0.8.0",
     "ts-node": "^10.9.0",
     "typechain": "^8.3.0",
     "typescript": "^5.3.0"
+  },
+  "overrides": {
+    "@nomicfoundation/ignition-core": {
+      "lodash": "^4.18.1"
+    },
+    "@ethersproject/providers": {
+      "ws": "^8.23.1"
+    },
+    "mocha": {
+      "serialize-javascript": "^7.1.5"
+    },
+    "solc": {
+      "tmp": "^0.2.7"
+    },
+    "ethjs-unit": {
+      "bn.js": "^4.12.3"
+    },
+    "number-to-bn": {
+      "bn.js": "^4.12.3"
+    }
   }
 }
